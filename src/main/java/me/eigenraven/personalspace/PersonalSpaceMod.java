@@ -10,7 +10,7 @@ import java.util.Objects;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetHandlerPlayServer;
-import net.minecraft.network.play.server.S2BPacketChangeGameState;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.storage.WorldInfo;
@@ -35,10 +35,8 @@ import com.google.common.collect.Lists;
 import appeng.api.AEApi;
 import appeng.api.IAppEngApi;
 import appeng.api.features.IWorldGen;
-import codechicken.lib.packet.PacketCustom;
 import gnu.trove.list.array.TIntArrayList;
 import gnu.trove.map.hash.TIntObjectHashMap;
-import me.eigenraven.personalspace.block.PortalEntityItem;
 import me.eigenraven.personalspace.block.PortalTileEntity;
 import me.eigenraven.personalspace.config.Config;
 import me.eigenraven.personalspace.net.Packets;
@@ -46,15 +44,14 @@ import me.eigenraven.personalspace.world.DimensionConfig;
 import me.eigenraven.personalspace.world.PersonalWorldProvider;
 
 @Mod(
-        modid = "personalspace",
+        modid = Tags.MODID,
         version = Tags.VERSION,
-        name = PersonalSpaceMod.MODNAME,
+        name = Tags.MODNAME,
         acceptedMinecraftVersions = "[1.7.10]",
         dependencies = "after:utilityworlds;after:appliedenergistics2-core;after:GalaxySpace;after:Thaumcraft")
 public class PersonalSpaceMod {
 
     public static final String MODID = "personalspace";
-    public static final String MODNAME = "PersonalSpace";
 
     public static final String DIM_METADATA_FILE = "personalspace_metadata.cfg";
 
@@ -85,18 +82,8 @@ public class PersonalSpaceMod {
             throw new RuntimeException(
                     "Personal space mod cannot be loaded in the same instance with utilityworlds mod, because it replaces its functionality");
         }
-        if (event.getSide().isClient()) {
-            PacketCustom
-                    .assignHandler(CHANNEL, (PacketCustom.IClientPacketHandler) Packets.INSTANCE::handleClientPacket);
-        }
-        PacketCustom.assignHandler(CHANNEL, (PacketCustom.IServerPacketHandler) Packets.INSTANCE::handleServerPacket);
-        NetworkRegistry.INSTANCE.newEventDrivenChannel(CHANNEL + "_event").register(this);
         proxy.preInit(event);
-        GameRegistry.registerTileEntityWithAlternatives(
-                PortalTileEntity.class,
-                "personalspace:personalPortal",
-                "uw_portal_te");
-        EntityRegistry.registerModEntity(PortalEntityItem.class, "PortalItem", 1, this, 64, 20, true);
+        GameRegistry.registerTileEntity(PortalTileEntity.class, new ResourceLocation(Tags.MODID, "personal_portal"));
     }
 
     @Mod.EventHandler
@@ -107,7 +94,6 @@ public class PersonalSpaceMod {
         }
 
         MinecraftForge.EVENT_BUS.register(this);
-        FMLCommonHandler.instance().bus().register(this);
     }
 
     @Optional.Method(modid = "appliedenergistics2-core")
