@@ -38,9 +38,7 @@ import appeng.api.features.IWorldGen;
 import codechicken.lib.packet.PacketCustom;
 import gnu.trove.list.array.TIntArrayList;
 import gnu.trove.map.hash.TIntObjectHashMap;
-import me.eigenraven.personalspace.block.PortalBlock;
 import me.eigenraven.personalspace.block.PortalEntityItem;
-import me.eigenraven.personalspace.block.PortalItem;
 import me.eigenraven.personalspace.block.PortalTileEntity;
 import me.eigenraven.personalspace.config.Config;
 import me.eigenraven.personalspace.net.Packets;
@@ -70,8 +68,6 @@ public class PersonalSpaceMod {
             serverSide = "me.eigenraven.personalspace.CommonProxy")
     public static CommonProxy proxy;
 
-    public static PortalBlock BLOCK_PORTAL, BP_MIGRATION_2, BP_MIGRATION_3, BP_MIGRATION_4;
-
     public static final String CHANNEL = MODID;
 
     public static List<String> clientAllowedBlocks = Lists.newArrayList();
@@ -96,14 +92,6 @@ public class PersonalSpaceMod {
         PacketCustom.assignHandler(CHANNEL, (PacketCustom.IServerPacketHandler) Packets.INSTANCE::handleServerPacket);
         NetworkRegistry.INSTANCE.newEventDrivenChannel(CHANNEL + "_event").register(this);
         proxy.preInit(event);
-        BLOCK_PORTAL = new PortalBlock(false);
-        BP_MIGRATION_2 = new PortalBlock(true);
-        BP_MIGRATION_3 = new PortalBlock(true);
-        BP_MIGRATION_4 = new PortalBlock(true);
-        GameRegistry.registerBlock(BLOCK_PORTAL, PortalItem.class, "personalPortal");
-        GameRegistry.registerBlock(BP_MIGRATION_2, PortalItem.class, "personalPortal_migration2");
-        GameRegistry.registerBlock(BP_MIGRATION_3, PortalItem.class, "personalPortal_migration3");
-        GameRegistry.registerBlock(BP_MIGRATION_4, PortalItem.class, "personalPortal_migration4");
         GameRegistry.registerTileEntityWithAlternatives(
                 PortalTileEntity.class,
                 "personalspace:personalPortal",

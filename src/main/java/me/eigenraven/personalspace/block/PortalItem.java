@@ -2,6 +2,7 @@ package me.eigenraven.personalspace.block;
 
 import java.util.List;
 
+import mcp.MethodsReturnNonnullByDefault;
 import net.minecraft.block.Block;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.entity.Entity;
@@ -16,6 +17,10 @@ import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@MethodsReturnNonnullByDefault
+@ParametersAreNonnullByDefault
 public class PortalItem extends ItemBlock {
 
     public PortalItem(Block block) {
@@ -35,17 +40,19 @@ public class PortalItem extends ItemBlock {
 
     @Override
     public boolean hasEffect(ItemStack itemStack) {
-        return itemStack != null && itemStack.getTagCompound() != null && itemStack.getTagCompound().hasKey("target");
+        return itemStack.getTagCompound() != null && itemStack.getTagCompound().hasKey("target");
     }
 
     @Override
     public EnumActionResult onItemUse(EntityPlayer player, World world, BlockPos pos, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
+        BlockPos.MutableBlockPos otherPosition = new BlockPos.MutableBlockPos();
         for (int xc = pos.getX() - 2; xc <= pos.getX() + 2; xc++) {
             for (int yc = pos.getY() - 2; yc <= pos.getY() + 2; yc++) {
                 for (int zc = pos.getZ() - 2; zc <= pos.getZ() + 2; zc++) {
-                    if (world.blockExists(xc, yc, zc)) {
-                        if (world.getBlock(xc, yc, zc) instanceof PortalBlock) {
-                            if (!world.isRemote && player != null) {
+                    otherPosition.setPos(xc, yc, zc);
+                    if (world.isBlockLoaded(otherPosition)) {
+                        if (world.getBlockState(otherPosition).getBlock() == Portal.personal_space_portal) {
+                            if (!world.isRemote) {
                                 player.sendMessage(new TextComponentTranslation("chat.personalWorld.proximity"));
                             }
                             return EnumActionResult.FAIL;

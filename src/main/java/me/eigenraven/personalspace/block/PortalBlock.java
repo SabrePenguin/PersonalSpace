@@ -1,11 +1,11 @@
 package me.eigenraven.personalspace.block;
 
-import java.util.ArrayList;
-
 import me.eigenraven.personalspace.Tags;
 import net.minecraft.block.Block;
 import net.minecraft.block.ITileEntityProvider;
 import net.minecraft.block.material.Material;
+import net.minecraft.block.properties.PropertyDirection;
+import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.EntityLivingBase;
@@ -18,6 +18,7 @@ import net.minecraft.util.EnumBlockRenderType;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.world.IBlockAccess;
@@ -27,13 +28,28 @@ import me.eigenraven.personalspace.PersonalSpaceMod;
 
 public class PortalBlock extends Block implements ITileEntityProvider {
 
-    public PortalBlock(boolean isMigration) {
+    public static final PropertyDirection FACING = PropertyDirection.create("facing");
+
+    protected static final AxisAlignedBB AABB = new AxisAlignedBB(0, 0, 0, 1, 0.75, 1);
+
+    public PortalBlock() {
         super(Material.ROCK);
-        this.setRegistryName(Tags.MODID, "personalSpacePortal");
+        this.setRegistryName(Tags.MODID, "personal_space_portal");
         this.setHardness(25.0F);
         this.setResistance(6000000.0F);
         this.setLightOpacity(0);
         this.setCreativeTab(CreativeTabs.TRANSPORTATION);
+        this.setDefaultState(this.getDefaultState().withProperty(FACING, EnumFacing.NORTH));
+    }
+
+    @Override
+    public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
+        return AABB;
+    }
+
+    @Override
+    protected BlockStateContainer createBlockState() {
+        return new BlockStateContainer(this, FACING);
     }
 
     @Override //TODO: Tesr?
@@ -98,7 +114,7 @@ public class PortalBlock extends Block implements ITileEntityProvider {
     }
 
     ItemStack getItemStack(IBlockAccess w, BlockPos pos) {
-        ItemStack drop = new ItemStack(PersonalSpaceMod.BLOCK_PORTAL);
+        ItemStack drop = new ItemStack(Portal.personal_space_portal);
         TileEntity wte = w.getTileEntity(pos);
         if (wte instanceof PortalTileEntity te) {
             NBTTagCompound tag = new NBTTagCompound();

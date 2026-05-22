@@ -1,14 +1,15 @@
 package me.eigenraven.personalspace.block;
 
+import mcp.MethodsReturnNonnullByDefault;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
-import net.minecraft.network.Packet;
-import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
+import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.MinecraftForge;
@@ -20,12 +21,18 @@ import me.eigenraven.personalspace.net.Packets;
 import me.eigenraven.personalspace.world.DimensionConfig;
 import me.eigenraven.personalspace.world.PersonalTeleporter;
 import me.eigenraven.personalspace.world.PersonalWorldProvider;
+import org.jetbrains.annotations.Nullable;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class PortalTileEntity extends TileEntity {
 
     public static final EnumFacing DEFAULT_FACING = EnumFacing.NORTH;
 
     public boolean active = false;
+    protected BlockPos target = null;
     public int targetDimId = 0;
     public int targetPosX = 8;
     public int targetPosY = 8;
@@ -40,67 +47,22 @@ public class PortalTileEntity extends TileEntity {
         if (tag.hasKey("x") || tag.hasKey("y") || tag.hasKey("z")) {
             super.readFromNBT(tag);
         }
-        boolean isLegacy = false;
-        if (tag.hasKey("isReturnPortal")) {
-            isLegacy = true;
-            if (tag.getBoolean("isReturnPortal")) {
-                this.targetDimId = 0;
-            }
-        }
-        if (tag.hasKey("remoteDimensionId")) {
-            isLegacy = true;
-            this.targetDimId = tag.getInteger("remoteDimensionId");
-        }
-        if (tag.hasKey("remotePos")) {
-            isLegacy = true;
-            int[] pos_array = tag.getIntArray("remotePos");
-            this.targetPosX = pos_array[0];
-            this.targetPosY = pos_array[1];
-            this.targetPosZ = pos_array[2];
-        }
-        if (tag.hasKey("remoteDir")) {
-            isLegacy = true;
-            byte remoteDir = tag.getByte("remoteDir");
-            this.facing = switch (remoteDir) {
-                case 0 -> EnumFacing.NORTH;
-                case 1 -> EnumFacing.EAST;
-                case 3 -> EnumFacing.WEST;
-                default -> EnumFacing.SOUTH;
-            };
-        }
-        if (tag.hasKey("localDimensionId")) {
-            isLegacy = true;
-        }
-        if (tag.hasKey("localDir")) {
-            isLegacy = true;
-        }
 
         if (tag.hasKey("active")) {
             this.active = tag.getBoolean("active");
         }
         if (tag.hasKey("target")) {
-            int[] t_array = tag.getIntArray("target");
-            this.targetDimId = t_array[0];
-            this.targetPosX = t_array[1];
-            this.targetPosY = t_array[2];
-            this.targetPosZ = t_array[3];
+            this.targetDimId = tag.getInteger("target");
+            this.target = BlockPos.fromLong(tag.getLong("targetPos"));
+            this.targetPosX = target.getX();
+            this.targetPosY = target.getY();
+            this.targetPosZ = target.getZ();
         }
         if (tag.hasKey("facing")) {
             facing = EnumFacing.byIndex(tag.getInteger("facing"));
         }
         if (tag.hasKey("targetFacing")) {
             targetFacing = EnumFacing.byIndex(tag.getInteger("targetFacing"));
-        }
-
-        if (isLegacy) {
-            this.active = true;
-            PersonalSpaceMod.LOG.info(
-                    "Migrated old UW portal to dim {} : target {},{},{}",
-                    targetDimId,
-                    targetPosX,
-                    targetPosY,
-                    targetPosZ);
-            markDirty();
         }
     }
 
@@ -113,35 +75,34 @@ public class PortalTileEntity extends TileEntity {
         }
     }
 
-
-
     @Override
     public NBTTagCompound writeToNBT(NBTTagCompound tag) {
         super.writeToNBT(tag);
         tag.setBoolean("active", this.active);
-        tag.setIntArray("target", new int[] { this.targetDimId, this.targetPosX, this.targetPosY, this.targetPosZ });
+        tag.setInteger("target", this.targetDimId);
+        tag.setLong("targetPos", this.target.toLong());
         tag.setInteger("facing", this.facing.ordinal());
         tag.setInteger("targetFacing", this.targetFacing.ordinal());
         return tag;
     }
 
     @Override
-    public Packet getDescriptionPacket() {
+    public @Nullable SPacketUpdateTileEntity getUpdatePacket() {
         NBTTagCompound tag = new NBTTagCompound();
         writeToNBT(tag);
-        return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, tag);
+        return new SPacketUpdateTileEntity(pos, 1, tag);
     }
 
     @Override
-    public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity pkt) {
+    public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity pkt) {
         if (world.isRemote) {
-            readFromNBT(pkt.func_148857_g());
+            readFromNBT(pkt.getNbtCompound());
             PersonalSpaceMod.proxy.closePortalGui(this);
         }
     }
 
     public void transport(EntityPlayerMP player) {
-        if (world.isRemote || !this.active || player == null) {
+        if (world.isRemote || !this.active) {
             return;
         }
         if (!DimensionManager.isDimensionRegistered(this.targetDimId)) {
@@ -153,8 +114,7 @@ public class PortalTileEntity extends TileEntity {
         }
 
         PersonalTeleporter tp = new PersonalTeleporter(this, (WorldServer) world);
-
-        player.mcServer.getConfigurationManager().transferPlayerToDimension(player, this.targetDimId, tp);
+        player.server.getPlayerList().transferPlayerToDimension(player, this.targetDimId, tp);
     }
 
     public int getTargetTeleportX() {
@@ -185,15 +145,16 @@ public class PortalTileEntity extends TileEntity {
             PersonalSpaceMod.LOG.fatal("Couldn't initialize world {}", this.targetDimId);
             return;
         }
-        int otherX = targetPosX, otherY = targetPosY, otherZ = targetPosZ;
-        searchloop: for (otherX = targetPosX - 1; otherX <= targetPosX + 1; otherX++) {
-            for (otherY = targetPosY - 1; otherY <= targetPosY + 1; otherY++) {
+        BlockPos.MutableBlockPos otherPos = new BlockPos.MutableBlockPos();
+        searchloop: for (int otherX = target.getX() - 1; otherX <= target.getX() + 1; otherX++) {
+            for (int otherY = target.getY() - 1; otherY <= target.getY() + 1; otherY++) {
                 if (otherY < 0 || otherY > otherWorld.getHeight()) continue;
-                for (otherZ = targetPosZ - 1; otherZ <= targetPosZ + 1; otherZ++) {
-                    if (!otherWorld.blockExists(otherX, otherY, otherZ)) {
+                for (int otherZ = target.getZ() - 1; otherZ <= target.getZ() + 1; otherZ++) {
+                    otherPos.setPos(otherX, otherY, otherZ);
+                    if (!otherWorld.isBlockLoaded(otherPos)) {
                         otherWorld.getChunkProvider().loadChunk(otherX >> 4, otherZ >> 4);
                     }
-                    if (otherWorld.getBlock(otherX, otherY, otherZ) instanceof PortalBlock) {
+                    if (otherWorld.getBlockState(otherPos).getBlock() == Portal.personal_space_portal) {
                         break searchloop;
                     }
                 }
@@ -201,46 +162,38 @@ public class PortalTileEntity extends TileEntity {
         }
         PortalTileEntity otherPortal = null;
 
-        if (otherWorld.getBlock(otherX, otherY, otherZ) == PersonalSpaceMod.BLOCK_PORTAL) {
-            TileEntity wte = otherWorld.getTileEntity(otherX, otherY, otherZ);
-            if (wte instanceof PortalTileEntity) {
-                otherPortal = (PortalTileEntity) wte;
+        if (otherWorld.getBlockState(otherPos).getBlock() == Portal.personal_space_portal) {
+            TileEntity wte = otherWorld.getTileEntity(otherPos);
+            if (wte instanceof PortalTileEntity portal) {
+                otherPortal = portal;
             }
         } else if (spawnNewPortal) {
-            otherX = targetPosX;
-            otherY = targetPosY;
-            otherZ = targetPosZ;
-            otherWorld.setBlock(otherX, otherY, otherZ, PersonalSpaceMod.BLOCK_PORTAL, facing.ordinal(), 3);
-            otherPortal = (PortalTileEntity) otherWorld.getTileEntity(otherX, otherY, otherZ);
+            otherPos.setPos(target);
+            otherWorld.setBlockState(otherPos, Portal.personal_space_portal.getDefaultState().withProperty(PortalBlock.FACING, facing));
+            otherPortal = (PortalTileEntity) otherWorld.getTileEntity(otherPos);
         }
         if (otherPortal != null) {
             otherPortal.active = true;
             DimensionConfig otherPortalDimCfg = DimensionConfig.getForDimension(otherPortal.targetDimId, false);
-            if (otherPortal.targetDimId != world.provider.dimensionId && otherPortalDimCfg != null) {
-                if (player != null) {
-                    player.addChatMessage(new ChatComponentTranslation("chat.personalWorld.relinked.error"));
-                }
+            if (otherPortal.targetDimId != world.provider.getDimension() && otherPortalDimCfg != null) {
+                player.sendMessage(new TextComponentTranslation("chat.personalWorld.relinked.error"));
                 return;
             }
-            otherPortal.targetDimId = world.provider.dimensionId;
-            otherPortal.targetPosX = xCoord;
-            otherPortal.targetPosY = yCoord;
-            otherPortal.targetPosZ = zCoord;
+            otherPortal.targetDimId = world.provider.getDimension();
+            otherPortal.target = new BlockPos(pos);
             otherPortal.targetFacing = facing;
             otherPortal.markDirty();
-            if (player != null) {
-                player.addChatMessage(new ChatComponentTranslation("chat.personalWorld.relinked", targetDimId));
-            }
+            player.sendMessage(new TextComponentTranslation("chat.personalWorld.relinked", targetDimId));
             PersonalSpaceMod.LOG.info(
                     "Linked portal at {}:{},{},{} to {}:{},{},{}",
                     targetDimId,
-                    otherX,
-                    otherY,
-                    otherZ,
-                    world.provider.dimensionId,
-                    xCoord,
-                    yCoord,
-                    zCoord);
+                    otherPos.getX(),
+                    otherPos.getY(),
+                    otherPos.getZ(),
+                    world.provider.getDimension(),
+                    pos.getX(),
+                    pos.getY(),
+                    pos.getZ());
         }
     }
 
@@ -248,51 +201,48 @@ public class PortalTileEntity extends TileEntity {
         if (world.isRemote || player == null) {
             return;
         }
-        if (!world.canMineBlock(player, xCoord, yCoord, zCoord)) {
+        if (!world.canMineBlockBody(player, pos)) {
             // permissions check
-            player.addChatMessage(new ChatComponentTranslation("chat.personalWorld.denied"));
+            player.sendMessage(new TextComponentTranslation("chat.personalWorld.denied"));
             PersonalSpaceMod.LOG.warn(
                     "Player {} tried to modify settings for portal block @{},{},{} (dim {}, target dim {}), denied - spawn protection.",
                     player,
-                    xCoord,
-                    yCoord,
-                    zCoord,
-                    world.provider.dimensionId,
+                    pos.getX(),
+                    pos.getY(),
+                    pos.getZ(),
+                    world.provider.getDimension(),
                     targetDimId);
             return;
         }
         // Send a fake block break event to test permissions further
         if (Config.useBlockEventChecks) {
             BlockEvent.BreakEvent fakeBreakEvent = new BlockEvent.BreakEvent(
-                    xCoord,
-                    yCoord,
-                    zCoord,
-                    world,
-                    PersonalSpaceMod.BLOCK_PORTAL,
-                    0,
+                world,
+                    pos,
+                    Portal.personal_space_portal.getDefaultState(),
                     player);
             if (MinecraftForge.EVENT_BUS.post(fakeBreakEvent)) {
-                player.addChatMessage(new ChatComponentTranslation("chat.personalWorld.denied"));
+                player.sendMessage(new TextComponentTranslation("chat.personalWorld.denied"));
                 PersonalSpaceMod.LOG.warn(
                         "Player {} tried to modify settings for portal block @{},{},{} (dim {}, target dim {}), denied - block permission.",
                         player,
-                        xCoord,
-                        yCoord,
-                        zCoord,
-                        world.provider.dimensionId,
+                        pos.getX(),
+                        pos.getY(),
+                        pos.getZ(),
+                        world.provider.getDimension(),
                         targetDimId);
                 return;
             }
         }
         if (!DimensionConfig.canUseLayers(unsafeConfig.getLayersAsString(), false)) {
-            player.addChatMessage(new ChatComponentTranslation("chat.personalWorld.badLayers"));
+            player.sendMessage(new TextComponentTranslation("chat.personalWorld.badLayers"));
             PersonalSpaceMod.LOG.warn(
                     "Player {} tried to modify settings for portal block @{},{},{} (dim {}, target dim {}), denied - using forbidden layers.",
                     player,
-                    xCoord,
-                    yCoord,
-                    zCoord,
-                    world.provider.dimensionId,
+                    pos.getX(),
+                    pos.getY(),
+                    pos.getZ(),
+                    world.provider.getDimension(),
                     targetDimId);
             return;
         }
@@ -304,7 +254,7 @@ public class PortalTileEntity extends TileEntity {
         boolean createdNewDim = false;
         int targetDimId = 0;
         if (this.world.provider instanceof PersonalWorldProvider) {
-            targetDimId = this.world.provider.dimensionId;
+            targetDimId = this.world.provider.getDimension();
         } else if (this.active) {
             targetDimId = this.targetDimId;
         }
@@ -318,7 +268,7 @@ public class PortalTileEntity extends TileEntity {
             realConfig.setAllowGenerationChanges(false);
             PersonalSpaceMod.INSTANCE.onDimSettingsChangeServer(targetDimId);
         } else {
-            if (this.world.provider.dimensionId != 0) {
+            if (this.world.provider.getDimension() != 0) {
                 return;
             }
             // create new dimension
@@ -334,11 +284,11 @@ public class PortalTileEntity extends TileEntity {
 
             linkOtherPortal(true, player);
         }
-        Packets.INSTANCE.sendWorldList().sendToClients();
+//        Packets.INSTANCE.sendWorldList().sendToClients(); //TODO
         if (createdNewDim) {
-            player.addChatMessage(new ChatComponentTranslation("chat.personalWorld.created"));
+            player.sendMessage(new TextComponentTranslation("chat.personalWorld.created"));
         } else if (changed) {
-            player.addChatMessage(new ChatComponentTranslation("chat.personalWorld.updated"));
+            player.sendMessage(new TextComponentTranslation("chat.personalWorld.updated"));
         }
     }
 }

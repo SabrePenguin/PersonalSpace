@@ -1,0 +1,25 @@
+package me.eigenraven.personalspace.block;
+
+import me.eigenraven.personalspace.Tags;
+import net.minecraft.block.Block;
+import net.minecraft.item.Item;
+import net.minecraftforge.event.RegistryEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.registry.GameRegistry;
+
+@Mod.EventBusSubscriber(modid = Tags.MODID)
+@GameRegistry.ObjectHolder(Tags.MODID)
+public class Portal {
+    public static PortalBlock personal_space_portal = null;
+
+    @SubscribeEvent
+    public static void registerBlocks(RegistryEvent.Register<Block> event) {
+        event.getRegistry().register(new PortalBlock());
+    }
+
+    @SubscribeEvent
+    public static void registerItems(RegistryEvent.Register<Item> event) {
+        event.getRegistry().register(new PortalItem(personal_space_portal).setRegistryName(personal_space_portal.getRegistryName()));
+    }
+}

@@ -8,17 +8,17 @@ import net.minecraft.world.World;
 
 public class PortalEntityItem extends EntityItem {
 
-    public PortalEntityItem(World p_i1711_1_) {
-        super(p_i1711_1_);
+    public PortalEntityItem(World world) {
+        super(world);
     }
 
-    public PortalEntityItem(World p_i1709_1_, double p_i1709_2_, double p_i1709_4_, double p_i1709_6_) {
-        super(p_i1709_1_, p_i1709_2_, p_i1709_4_, p_i1709_6_);
+    public PortalEntityItem(World world, double x, double y, double z) {
+        super(world, x, y, z);
     }
 
-    public PortalEntityItem(World p_i1710_1_, double p_i1710_2_, double p_i1710_4_, double p_i1710_6_,
-            ItemStack p_i1710_8_) {
-        super(p_i1710_1_, p_i1710_2_, p_i1710_4_, p_i1710_6_, p_i1710_8_);
+    public PortalEntityItem(World world, double x, double y, double z,
+            ItemStack stack) {
+        super(world, x, y, z, stack);
     }
 
     public PortalEntityItem(World world, Entity location, ItemStack itemstack) {
