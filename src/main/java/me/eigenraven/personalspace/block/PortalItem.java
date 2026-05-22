@@ -3,12 +3,18 @@ package me.eigenraven.personalspace.block;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.EnumHand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
 
 public class PortalItem extends ItemBlock {
 
@@ -17,38 +23,38 @@ public class PortalItem extends ItemBlock {
     }
 
     @Override
-    public void addInformation(ItemStack itemStack, EntityPlayer player, List<String> list, boolean displayMoreInfo) {
-        if (itemStack.getTagCompound() != null) {
-            int[] target = itemStack.getTagCompound().getIntArray("target");
+    public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
+        if (stack.getTagCompound() != null) {
+            int[] target = stack.getTagCompound().getIntArray("target");
             if (target.length >= 4) {
-                list.add(String.format("DIM%d: %d, %d, %d", target[0], target[1], target[2], target[3]));
+                tooltip.add(String.format("DIM%d: %d, %d, %d", target[0], target[1], target[2], target[3]));
             }
         }
+        super.addInformation(stack, worldIn, tooltip, flagIn);
     }
 
     @Override
-    public boolean hasEffect(ItemStack itemStack, int pass) {
+    public boolean hasEffect(ItemStack itemStack) {
         return itemStack != null && itemStack.getTagCompound() != null && itemStack.getTagCompound().hasKey("target");
     }
 
     @Override
-    public boolean onItemUse(ItemStack itemStack, EntityPlayer player, World world, int x, int y, int z, int clickSide,
-            float p_77648_8_, float p_77648_9_, float p_77648_10_) {
-        for (int xc = x - 2; xc <= x + 2; xc++) {
-            for (int yc = y - 2; yc <= y + 2; yc++) {
-                for (int zc = z - 2; zc <= z + 2; zc++) {
+    public EnumActionResult onItemUse(EntityPlayer player, World world, BlockPos pos, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
+        for (int xc = pos.getX() - 2; xc <= pos.getX() + 2; xc++) {
+            for (int yc = pos.getY() - 2; yc <= pos.getY() + 2; yc++) {
+                for (int zc = pos.getZ() - 2; zc <= pos.getZ() + 2; zc++) {
                     if (world.blockExists(xc, yc, zc)) {
                         if (world.getBlock(xc, yc, zc) instanceof PortalBlock) {
                             if (!world.isRemote && player != null) {
-                                player.addChatMessage(new ChatComponentTranslation("chat.personalWorld.proximity"));
+                                player.sendMessage(new TextComponentTranslation("chat.personalWorld.proximity"));
                             }
-                            return false;
+                            return EnumActionResult.FAIL;
                         }
                     }
                 }
             }
         }
-        return super.onItemUse(itemStack, player, world, x, y, z, clickSide, p_77648_8_, p_77648_9_, p_77648_10_);
+        return super.onItemUse(player, world, pos, hand, facing, hitX, hitY, hitZ);
     }
 
     /**

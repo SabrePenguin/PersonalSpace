@@ -10,10 +10,8 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.IProgressUpdate;
-import net.minecraft.util.MathHelper;
-import net.minecraft.world.ChunkPosition;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
-import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
@@ -27,6 +25,7 @@ import com.github.bsideup.jabel.Desugar;
 
 import me.eigenraven.personalspace.PersonalSpaceMod;
 import me.eigenraven.personalspace.config.Config;
+import org.jetbrains.annotations.Nullable;
 
 public class PersonalChunkProvider implements IChunkProvider {
 
@@ -54,7 +53,7 @@ public class PersonalChunkProvider implements IChunkProvider {
     @Override
     public Chunk provideChunk(int chunkX, int chunkZ) {
         Chunk chunk = new Chunk(this.world.worldObj, chunkX, chunkZ);
-        chunk.isModified = true;
+        chunk.setModified(true);
 
         List<FlatLayerInfo> layers = world.getConfig().getLayers();
         int y = 0;
@@ -93,10 +92,10 @@ public class PersonalChunkProvider implements IChunkProvider {
         if (groundLevel >= 0 && groundLevel < worldHeight) {
             int bYChunk = groundLevel >> 4;
 
-            int intervalX = MathHelper.clamp_int(cfg.getBoundaryChunkIntervalX(), 0, 20);
-            int intervalZ = MathHelper.clamp_int(cfg.getBoundaryChunkIntervalZ(), 0, 20);
+            int intervalX = MathHelper.clamp(cfg.getBoundaryChunkIntervalX(), 0, 20);
+            int intervalZ = MathHelper.clamp(cfg.getBoundaryChunkIntervalZ(), 0, 20);
 
-            int gapWidth = MathHelper.clamp_int(cfg.getGapWidth(), 0, 5);
+            int gapWidth = MathHelper.clamp(cfg.getGapWidth(), 0, 5);
             int periodX = intervalX + gapWidth;
             int periodZ = intervalZ + gapWidth;
             boolean isGapChunkX = gapWidth > 0 && intervalX > 0 && mod(chunkX, periodX) >= intervalX;
@@ -439,7 +438,7 @@ public class PersonalChunkProvider implements IChunkProvider {
     }
 
     @Override
-    public Chunk loadChunk(int x, int z) {
+    public Chunk getLoadedChunk(int x, int z) {
         return this.provideChunk(x, z);
     }
 

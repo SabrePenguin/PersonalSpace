@@ -1,26 +1,18 @@
 package me.eigenraven.personalspace;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.entity.EntityClientPlayerMP;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.resources.I18n;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 
-import cpw.mods.fml.client.registry.ClientRegistry;
-import cpw.mods.fml.common.event.FMLInitializationEvent;
-import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
-import cpw.mods.fml.common.event.FMLPostInitializationEvent;
-import cpw.mods.fml.common.event.FMLPreInitializationEvent;
-import cpw.mods.fml.common.event.FMLServerAboutToStartEvent;
-import cpw.mods.fml.common.event.FMLServerStartedEvent;
-import cpw.mods.fml.common.event.FMLServerStartingEvent;
-import cpw.mods.fml.common.event.FMLServerStoppedEvent;
-import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 import me.eigenraven.personalspace.block.PortalTileEntity;
 import me.eigenraven.personalspace.block.RenderPortal;
 import me.eigenraven.personalspace.gui.GuiEditWorld;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
+import net.minecraftforge.fml.common.event.*;
 
 public class ClientProxy extends CommonProxy {
 
@@ -77,13 +69,13 @@ public class ClientProxy extends CommonProxy {
 
     @Override
     public void openPortalGui(World world, int x, int y, int z) {
-        TileEntity wte = world.getTileEntity(x, y, z);
+        TileEntity wte = world.getTileEntity(new BlockPos(x, y, z));
         if (!(wte instanceof PortalTileEntity te)) {
             return;
         }
-        EntityClientPlayerMP player = Minecraft.getMinecraft().thePlayer;
-        if (!te.active && player.worldObj.provider.dimensionId != 0) {
-            player.addChatMessage(new ChatComponentText(I18n.format("chat.overworldPersonalDimension")));
+        EntityPlayerSP player = Minecraft.getMinecraft().player;
+        if (!te.active && player.world.provider.getDimension() != 0) {
+            player.sendMessage(new TextComponentTranslation("chat.overworldPersonalDimension"));
             return;
         }
         if (!te.active || player.isSneaking()) {

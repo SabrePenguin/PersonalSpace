@@ -18,6 +18,14 @@ import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
 
+import net.minecraftforge.fml.common.*;
+import net.minecraftforge.fml.common.event.*;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.PlayerEvent;
+import net.minecraftforge.fml.common.network.FMLNetworkEvent;
+import net.minecraftforge.fml.common.network.NetworkHandshakeEstablished;
+import net.minecraftforge.fml.common.registry.GameRegistry;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
 import org.apache.commons.lang3.tuple.MutablePair;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -28,32 +36,6 @@ import appeng.api.AEApi;
 import appeng.api.IAppEngApi;
 import appeng.api.features.IWorldGen;
 import codechicken.lib.packet.PacketCustom;
-import cpw.mods.fml.common.FMLCommonHandler;
-import cpw.mods.fml.common.FMLLog;
-import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.Mod;
-import cpw.mods.fml.common.Optional;
-import cpw.mods.fml.common.SidedProxy;
-import cpw.mods.fml.common.event.FMLInitializationEvent;
-import cpw.mods.fml.common.event.FMLInterModComms;
-import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
-import cpw.mods.fml.common.event.FMLMissingMappingsEvent;
-import cpw.mods.fml.common.event.FMLPostInitializationEvent;
-import cpw.mods.fml.common.event.FMLPreInitializationEvent;
-import cpw.mods.fml.common.event.FMLServerAboutToStartEvent;
-import cpw.mods.fml.common.event.FMLServerStartedEvent;
-import cpw.mods.fml.common.event.FMLServerStartingEvent;
-import cpw.mods.fml.common.event.FMLServerStoppedEvent;
-import cpw.mods.fml.common.event.FMLServerStoppingEvent;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.common.gameevent.PlayerEvent;
-import cpw.mods.fml.common.network.FMLNetworkEvent;
-import cpw.mods.fml.common.network.NetworkHandshakeEstablished;
-import cpw.mods.fml.common.network.NetworkRegistry;
-import cpw.mods.fml.common.registry.EntityRegistry;
-import cpw.mods.fml.common.registry.GameRegistry;
-import cpw.mods.fml.relauncher.ReflectionHelper;
-import cpw.mods.fml.relauncher.Side;
 import gnu.trove.list.array.TIntArrayList;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import me.eigenraven.personalspace.block.PortalBlock;
@@ -147,7 +129,7 @@ public class PersonalSpaceMod {
             return;
         }
         aeApi.registries().worldgen()
-                .disableWorldGenForProviderID(IWorldGen.WorldGenType.Meteorites, PersonalWorldProvider.class);
+                .disableWorldGenForProviderID(IWorldGen.WorldGenType.METEORITES, PersonalWorldProvider.class);
     }
 
     @Mod.EventHandler
@@ -233,12 +215,12 @@ public class PersonalSpaceMod {
 
     @SubscribeEvent
     public void worldLoad(WorldEvent.Load event) {
-        if (event.world.isRemote) return;
-        if (!(event.world.provider instanceof PersonalWorldProvider provider)) return;
+        if (event.getWorld().isRemote) return;
+        if (!(event.getWorld().provider instanceof PersonalWorldProvider provider)) return;
         DimensionConfig config = provider.getConfig();
         if (config == null) return;
         try {
-            WorldInfo derivedInfo = event.world.getWorldInfo();
+            WorldInfo derivedInfo = event.getWorld().getWorldInfo();
             WorldInfo standaloneInfo = new WorldInfo(derivedInfo.cloneNBTCompound(null));
             // DerivedWorldInfo.cloneNBTCompound writes its own default fields, not the
             // delegate's values. Copy time/weather from the live getters which delegate correctly.
@@ -250,12 +232,12 @@ public class PersonalSpaceMod {
 
             if (config.isTimeDataPersisted()) {
                 config.applyTimeTo(standaloneInfo);
-                LOG.info("Restored persisted time/weather for personal dimension {}", provider.dimensionId);
+                LOG.info("Restored persisted time/weather for personal dimension {}", provider.getDimension());
             } else {
                 config.captureTimeFrom(standaloneInfo);
                 LOG.info(
                         "Initialized time/weather from overworld for personal dimension {} (first load)",
-                        provider.dimensionId);
+                        provider.getDimension());
             }
 
             if (!config.isWeatherEnabled()) {
@@ -264,33 +246,34 @@ public class PersonalSpaceMod {
             }
 
             if (worldInfoField == null) {
+                // TODO: Use getter instead
                 worldInfoField = ReflectionHelper.findField(World.class, "worldInfo", "field_72986_A");
             }
-            worldInfoField.set(event.world, standaloneInfo);
+            worldInfoField.set(event.getWorld(), standaloneInfo);
         } catch (Exception e) {
-            LOG.error("Failed to decouple WorldInfo for dimension " + provider.dimensionId, e);
+            LOG.error("Failed to decouple WorldInfo for dimension " + provider.getDimension(), e);
         }
     }
 
     @SubscribeEvent
     public void worldSave(WorldEvent.Save event) {
-        if (event.world.isRemote) return;
-        if (!(event.world.provider instanceof PersonalWorldProvider provider)) return;
+        if (event.getWorld().isRemote) return;
+        if (!(event.getWorld().provider instanceof PersonalWorldProvider provider)) return;
         DimensionConfig config = provider.getConfig();
         if (config == null) return;
         try {
-            config.captureTimeFrom(event.world.getWorldInfo());
+            config.captureTimeFrom(event.getWorld().getWorldInfo());
             if (!config.needsSaving()) return;
-            saveConfig(provider.dimensionId, config);
+            saveConfig(provider.getDimension(), config);
         } catch (Exception e) {
-            LOG.fatal("Couldn't save personal dimension data for " + event.world.provider.getDimensionName(), e);
+            LOG.fatal("Couldn't save personal dimension data for " + event.getWorld().provider.getDimensionType().getName(), e);
         }
     }
 
     @SubscribeEvent
     public void playerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (!(event.player instanceof EntityPlayerMP player)) return;
-        WorldServer world = player.mcServer.worldServerForDimension(event.toDim);
+        WorldServer world = player.getServerWorld();
         if (world == null || !(world.provider instanceof PersonalWorldProvider)) return;
         DimensionConfig config = ((PersonalWorldProvider) world.provider).getConfig();
         if (config == null || !config.isWeatherEnabled()) return;
@@ -298,7 +281,7 @@ public class PersonalSpaceMod {
         // WorldClient.updateWeatherBody is a no-op so it never recovers.
         // S2B(7) sets rainingStrength without the reset.
         float rain = world.getRainStrength(1.0F);
-        float thunder = world.getWeightedThunderStrength(1.0F);
+        float thunder = world.getThunderStrength(1.0F);
         if (rain > 0.0F) {
             player.playerNetServerHandler.sendPacket(new S2BPacketChangeGameState(7, rain));
         }
@@ -310,16 +293,16 @@ public class PersonalSpaceMod {
     @SubscribeEvent
     public void worldUnload(WorldEvent.Unload event) {
         if (stopping) return;
-        if (event.world.isRemote) return;
-        if (!(event.world.provider instanceof PersonalWorldProvider provider)) return;
+        if (event.getWorld().isRemote) return;
+        if (!(event.getWorld().provider instanceof PersonalWorldProvider provider)) return;
         DimensionConfig config = provider.getConfig();
         if (config == null) return;
-        config.captureTimeFrom(event.world.getWorldInfo());
+        config.captureTimeFrom(event.getWorld().getWorldInfo());
         config.markDirty();
         try {
-            saveConfig(provider.dimensionId, config);
+            saveConfig(provider.getDimension(), config);
         } catch (IOException e) {
-            LOG.error("Couldn't save dimension " + provider.dimensionId + " on unload", e);
+            LOG.error("Couldn't save dimension " + provider.getDimension() + " on unload", e);
         }
     }
 
@@ -493,7 +476,7 @@ public class PersonalSpaceMod {
 
     @SubscribeEvent
     public void netEventHandler(FMLNetworkEvent.CustomNetworkEvent event) {
-        if (event.wrappedEvent instanceof NetworkHandshakeEstablished hs) {
+        if (event.getWrappedEvent() instanceof NetworkHandshakeEstablished hs) {
             if (hs.netHandler instanceof NetHandlerPlayServer netHandler) {
                 PacketCustom pkt = Packets.INSTANCE.sendWorldList();
                 netHandler.sendPacket(pkt.toPacket());

@@ -11,8 +11,7 @@ import java.util.regex.Pattern;
 
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
-import net.minecraft.util.MathHelper;
-import net.minecraft.util.StatCollector;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.gen.FlatLayerInfo;
 import net.minecraft.world.storage.WorldInfo;
@@ -642,7 +641,7 @@ public class DimensionConfig {
     public void setStarBrightness(float starBrightness) {
         if (starBrightness != this.starBrightness) {
             this.needsSaving = true;
-            this.starBrightness = MathHelper.clamp_float(starBrightness, 0.0F, 1.0F);
+            this.starBrightness = MathHelper.clamp(starBrightness, 0.0F, 1.0F);
         }
     }
 
@@ -653,7 +652,7 @@ public class DimensionConfig {
     public void setSkyColor(int skyColor) {
         if (skyColor != this.skyColor) {
             this.needsSaving = true;
-            this.skyColor = MathHelper.clamp_int(skyColor, 0, 0xFFFFFF);
+            this.skyColor = MathHelper.clamp(skyColor, 0, 0xFFFFFF);
         }
     }
 
@@ -872,7 +871,7 @@ public class DimensionConfig {
                     return Lists.newArrayList();
                 }
             }
-            blockCount = MathHelper.clamp_int(blockCount, 1, 255);
+            blockCount = MathHelper.clamp(blockCount, 1, 255);
 
             ParsedBlock parsedBlock = parseBlock(blockPart);
             Block block = blockFromParsedBlock(parsedBlock);
@@ -1185,7 +1184,7 @@ public class DimensionConfig {
         for (FlatLayerInfo info : layers) {
             y += info.getLayerCount();
         }
-        return MathHelper.clamp_int(y, 0, 255);
+        return MathHelper.clamp(y, 0, 255);
     }
 
     public static String blockToString(Block block) {
@@ -1263,7 +1262,7 @@ public class DimensionConfig {
     }
 
     public void setBoundaryChunkIntervalX(int boundaryChunkIntervalX) {
-        int v = MathHelper.clamp_int(boundaryChunkIntervalX, 0, 20);
+        int v = MathHelper.clamp(boundaryChunkIntervalX, 0, 20);
         if (this.boundaryChunkIntervalX != v) {
             this.needsSaving = true;
             this.boundaryChunkIntervalX = v;
@@ -1275,7 +1274,7 @@ public class DimensionConfig {
     }
 
     public void setBoundaryChunkIntervalZ(int boundaryChunkIntervalZ) {
-        int v = MathHelper.clamp_int(boundaryChunkIntervalZ, 0, 20);
+        int v = MathHelper.clamp(boundaryChunkIntervalZ, 0, 20);
         if (this.boundaryChunkIntervalZ != v) {
             this.needsSaving = true;
             this.boundaryChunkIntervalZ = v;
@@ -1295,7 +1294,7 @@ public class DimensionConfig {
     }
 
     public void setGapWidth(int gapWidth) {
-        int v = MathHelper.clamp_int(gapWidth, 0, 5);
+        int v = MathHelper.clamp(gapWidth, 0, 5);
         if (this.gapWidth != v) {
             this.needsSaving = true;
             this.gapWidth = v;

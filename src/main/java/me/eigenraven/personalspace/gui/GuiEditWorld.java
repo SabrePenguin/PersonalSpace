@@ -17,7 +17,7 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.gen.FlatLayerInfo;
 
@@ -160,7 +160,7 @@ public class GuiEditWorld extends GuiScreen {
     }
 
     private int clampGapWidth(int v) {
-        return MathHelper.clamp_int(v, 0, 5);
+        return MathHelper.clamp(v, 0 ,5);
     }
 
     private void reloadBoundaryRules() {
@@ -260,8 +260,8 @@ public class GuiEditWorld extends GuiScreen {
         super.updateScreen();
         rootWidget.update();
         WBlockDropdown.updateOpenDropdown();
-        if (!this.mc.thePlayer.isEntityAlive() || this.mc.thePlayer.isDead) {
-            this.mc.thePlayer.closeScreen();
+        if (!this.mc.player.isEntityAlive() || this.mc.player.isDead) {
+            this.mc.player.closeScreen();
         }
     }
 
@@ -352,7 +352,7 @@ public class GuiEditWorld extends GuiScreen {
     }
 
     private int clampBoundaryChunk(int v) {
-        return MathHelper.clamp_int(v, 0, 20);
+        return MathHelper.clamp(v, 0, 20);
     }
 
     private void updateBoundaryButtons() {
@@ -451,7 +451,7 @@ public class GuiEditWorld extends GuiScreen {
     private void updatePresetButtonPositions() {
         int total = presetButtons.size();
         int maxOffset = Math.max(0, total - MAX_VISIBLE_PRESETS);
-        presetScrollOffset = MathHelper.clamp_int(presetScrollOffset, 0, maxOffset);
+        presetScrollOffset = MathHelper.clamp(presetScrollOffset, 0, maxOffset);
         boolean needsScroll = total > MAX_VISIBLE_PRESETS;
 
         int px = 0;
@@ -1166,7 +1166,7 @@ public class GuiEditWorld extends GuiScreen {
                 boolean ctrlHeld = Keyboard.isKeyDown(Keyboard.KEY_LCONTROL);
                 int newCnt = ctrlHeld ? 64 : (shiftHeld ? 10 : 1);
                 newCnt *= mul;
-                newCnt = MathHelper.clamp_int(orig.getLayerCount() + newCnt, 1, 255);
+                newCnt = MathHelper.clamp(orig.getLayerCount() + newCnt, 1, 255);
                 this.desiredConfig.getMutableLayers()
                         .set(finalI, new FlatLayerInfo(newCnt, orig.func_151536_b(), orig.getFillBlockMeta()));
                 this.desiredConfig.setLayers(this.desiredConfig.getLayersAsString());
@@ -1200,7 +1200,7 @@ public class GuiEditWorld extends GuiScreen {
         if (fli.size() <= MAX_VISIBLE_LAYERS) {
             layerListScrollOffset = 0;
         } else {
-            layerListScrollOffset = MathHelper.clamp_int(layerListScrollOffset, 0, fli.size() - MAX_VISIBLE_LAYERS);
+            layerListScrollOffset = MathHelper.clamp(layerListScrollOffset, 0, fli.size() - MAX_VISIBLE_LAYERS);
         }
     }
 
@@ -1241,9 +1241,9 @@ public class GuiEditWorld extends GuiScreen {
         Icons.bindTexture();
         Icons.GUI_BG.draw9Patch(-8, -8, xSize + 16, ySize + 16);
 
-        int skyR = MathHelper.clamp_int(skyRed.getValueInt(), 0, 255);
-        int skyG = MathHelper.clamp_int(skyGreen.getValueInt(), 0, 255);
-        int skyB = MathHelper.clamp_int(skyBlue.getValueInt(), 0, 255);
+        int skyR = MathHelper.clamp(skyRed.getValueInt(), 0, 255);
+        int skyG = MathHelper.clamp(skyGreen.getValueInt(), 0, 255);
+        int skyB = MathHelper.clamp(skyBlue.getValueInt(), 0, 255);
         desiredConfig.setSkyColor((skyR << 16) | (skyG << 8) | skyB);
         desiredConfig.setStarBrightness((float) this.starBrightness.getValue());
         boolean generationEnabled = desiredConfig.getAllowGenerationChanges();

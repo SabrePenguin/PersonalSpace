@@ -2,60 +2,50 @@ package me.eigenraven.personalspace.block;
 
 import java.util.ArrayList;
 
+import me.eigenraven.personalspace.Tags;
 import net.minecraft.block.Block;
 import net.minecraft.block.ITileEntityProvider;
 import net.minecraft.block.material.Material;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.IIcon;
-import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.EnumBlockRenderType;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.EnumHand;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.ForgeDirection;
 
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
 import me.eigenraven.personalspace.PersonalSpaceMod;
 
 public class PortalBlock extends Block implements ITileEntityProvider {
 
     public PortalBlock(boolean isMigration) {
-        super(Material.rock);
-        this.setBlockName(isMigration ? "personalSpacePortalLegacy" : "personalSpacePortal");
+        super(Material.ROCK);
+        this.setRegistryName(Tags.MODID, "personalSpacePortal");
         this.setHardness(25.0F);
         this.setResistance(6000000.0F);
-        this.setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 0.75F, 1.0F);
         this.setLightOpacity(0);
-        this.setBlockTextureName("obsidian");
-        this.setCreativeTab(isMigration ? null : CreativeTabs.tabTransport);
+        this.setCreativeTab(CreativeTabs.TRANSPORTATION);
+    }
+
+    @Override //TODO: Tesr?
+    public EnumBlockRenderType getRenderType(IBlockState state) {
+        return EnumBlockRenderType.MODEL;
     }
 
     @Override
-    public boolean renderAsNormalBlock() {
+    public boolean isOpaqueCube(IBlockState state) {
         return false;
     }
 
-    @Override
-    public boolean isOpaqueCube() {
-        return false;
-    }
-
-    @SideOnly(Side.CLIENT)
-    public IIcon getIcon(int side, int _meta) {
-        return switch (side) {
-            // top
-            case 1 -> Blocks.portal.getIcon(0, 0);
-            // bottom
-            case 0 -> Blocks.enchanting_table.getIcon(side, 0);
-            // sides
-            default -> Blocks.obsidian.getIcon(side, 0);
-        };
-    }
 
     @Override
     public TileEntity createNewTileEntity(World world, int metadata) {
@@ -63,18 +53,17 @@ public class PortalBlock extends Block implements ITileEntityProvider {
     }
 
     @Override
-    public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX,
-            float hitY, float hitZ) {
-        if (world.isRemote) {
-            PersonalSpaceMod.proxy.openPortalGui(world, x, y, z);
+    public boolean onBlockActivated(World worldIn, BlockPos pos, IBlockState state, EntityPlayer playerIn, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
+        if (worldIn.isRemote) {
+            PersonalSpaceMod.proxy.openPortalGui(worldIn, pos.getX(), pos.getY(), pos.getZ());
             return true;
         } else {
-            TileEntity wte = world.getTileEntity(x, y, z);
+            TileEntity wte = worldIn.getTileEntity(pos);
             if (!(wte instanceof PortalTileEntity te)) {
                 return false;
             }
-            if (te.active && !player.isSneaking() && player instanceof EntityPlayerMP) {
-                te.transport((EntityPlayerMP) player);
+            if (te.active && !playerIn.isSneaking() && playerIn instanceof EntityPlayerMP mp) {
+                te.transport(mp);
                 return true;
             }
         }
@@ -82,17 +71,17 @@ public class PortalBlock extends Block implements ITileEntityProvider {
     }
 
     @Override
-    public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack fromItem) {
-        TileEntity wte = world.getTileEntity(x, y, z);
+    public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack fromItem) {
+        TileEntity wte = world.getTileEntity(pos);
         if (!(wte instanceof PortalTileEntity te)) {
             return;
         }
-        double dx = placer.posX - (double) x;
-        double dz = placer.posZ - (double) z;
+        double dx = placer.posX - (double) pos.getX();
+        double dz = placer.posZ - (double) pos.getZ();
         if (Math.abs(dx) > Math.abs(dz)) {
-            te.facing = (dx > 0) ? ForgeDirection.EAST : ForgeDirection.WEST;
+            te.facing = (dx > 0) ? EnumFacing.EAST : EnumFacing.WEST;
         } else {
-            te.facing = (dz > 0) ? ForgeDirection.SOUTH : ForgeDirection.NORTH;
+            te.facing = (dz > 0) ? EnumFacing.SOUTH : EnumFacing.NORTH;
         }
         if (world.isRemote) {
             return;
@@ -108,9 +97,9 @@ public class PortalBlock extends Block implements ITileEntityProvider {
         te.markDirty();
     }
 
-    ItemStack getItemStack(World w, int x, int y, int z) {
+    ItemStack getItemStack(IBlockAccess w, BlockPos pos) {
         ItemStack drop = new ItemStack(PersonalSpaceMod.BLOCK_PORTAL);
-        TileEntity wte = w.getTileEntity(x, y, z);
+        TileEntity wte = w.getTileEntity(pos);
         if (wte instanceof PortalTileEntity te) {
             NBTTagCompound tag = new NBTTagCompound();
             te.writeToNBT(tag);
@@ -124,23 +113,21 @@ public class PortalBlock extends Block implements ITileEntityProvider {
     }
 
     @Override
-    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
-        ArrayList<ItemStack> drops = new ArrayList<>(1);
-        drops.add(getItemStack(world, x, y, z));
-        return drops;
+    public void getDrops(NonNullList<ItemStack> drops, IBlockAccess world, BlockPos pos, IBlockState state, int fortune) {
+        drops.add(getItemStack(world, pos));
     }
 
     @Override
-    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
-        return getItemStack(world, x, y, z);
+    public ItemStack getPickBlock(IBlockState state, RayTraceResult target, World world, BlockPos pos, EntityPlayer player) {
+        return getItemStack(world, pos);
     }
 
     @Override
-    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
+    public boolean removedByPlayer(IBlockState state, World world, BlockPos pos, EntityPlayer player, boolean willHarvest) {
         if (willHarvest) {
-            dropBlockAsItem(world, x, y, z, getItemStack(world, x, y, z));
+            dropBlockAsItem(world, pos, state, 0);
         }
-        super.removedByPlayer(world, player, x, y, z, willHarvest);
+        super.removedByPlayer(state, world, pos, player, willHarvest);
         return false;
     }
 }

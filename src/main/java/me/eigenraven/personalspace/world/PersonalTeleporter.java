@@ -27,13 +27,12 @@ public class PersonalTeleporter extends Teleporter {
     }
 
     @Override
-    public void placeInPortal(Entity entity, double entityPosX, double entityPosY, double entityPosZ, float yaw) {
-        this.placeInExistingPortal(entity, entityPosX, entityPosY, entityPosZ, yaw);
+    public void placeInPortal(Entity entityIn, float rotationYaw) {
+        this.placeInExistingPortal(entityIn, rotationYaw);
     }
 
     @Override
-    public boolean placeInExistingPortal(Entity entity, double entityPosX, double entityPosY, double entityPosZ,
-            float yaw) {
+    public boolean placeInExistingPortal(Entity entityIn, float rotationYaw) {
         if (sourceTeleporter != null) {
 
             double dX = sourceTeleporter.targetPosX - sourceTeleporter.getTargetTeleportX();
@@ -45,13 +44,13 @@ public class PersonalTeleporter extends Teleporter {
                 newYaw = newYaw - 180;
             }
 
-            yaw = (float) newYaw;
+            rotationYaw = (float) newYaw;
         }
 
-        entity.setLocationAndAngles(x + 0.5, y + 0.1, z + 0.5, yaw, 0.0F);
-        entity.motionX = 0.0F;
-        entity.motionY = 0.0F;
-        entity.motionZ = 0.0F;
+        entityIn.setLocationAndAngles(x + 0.5, y + 0.1, z + 0.5, rotationYaw, 0.0F);
+        entityIn.motionX = 0.0F;
+        entityIn.motionY = 0.0F;
+        entityIn.motionZ = 0.0F;
         return true;
     }
 
