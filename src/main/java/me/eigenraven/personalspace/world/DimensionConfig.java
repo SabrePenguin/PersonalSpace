@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.DimensionType;
+import net.minecraft.world.biome.Biome;
 import net.minecraft.world.gen.FlatLayerInfo;
 import net.minecraft.world.storage.WorldInfo;
 import net.minecraftforge.common.DimensionManager;
@@ -562,26 +564,10 @@ public class DimensionConfig {
         return modified;
     }
 
-    @SuppressWarnings("unchecked")
     public void registerWithDimensionManager(int dimId, boolean isClient) {
         if (!DimensionManager.isDimensionRegistered(dimId)) {
-            DimensionManager.registerProviderType(dimId, PersonalWorldProvider.class, false);
-            // Work around bad thermos logic
-            if (PersonalSpaceMod.isInThermos()) {
-                try {
-                    Class<?> bukkitWorldEnv = Class.forName("org.bukkit.World$Environment");
-                    Field lookupField = bukkitWorldEnv.getDeclaredField("lookup");
-                    lookupField.setAccessible(true);
-                    Map<Integer, ?> lookup = (Map<Integer, ?>) lookupField.get(null);
-                    if (lookup.remove(dimId) != null) {
-                        PersonalSpaceMod.LOG
-                                .info("Removed bad thermos environment lookup entry for dimension {}", dimId);
-                    }
-                } catch (Exception e) {
-                    PersonalSpaceMod.LOG.error("Couldn't adjust thermos environment lookup table", e);
-                }
-            }
-            DimensionManager.registerDimension(dimId, dimId);
+            DimensionType type = DimensionType.register("personalworld" + dimId, "_personalworld", dimId, PersonalWorldProvider.class, false);
+            DimensionManager.registerDimension(dimId, type);
             if (Config.debugLogging) {
                 PersonalSpaceMod.LOG
                         .info("DimensionConfig registered for dim {}, client {}", dimId, isClient, new Throwable());
@@ -727,11 +713,9 @@ public class DimensionConfig {
     }
 
     public int getRawBiomeId() {
-        BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
-        for (int i = 0; i < biomes.length; i++) {
-            if (biomes[i] != null && biomes[i].biomeName != null && biomes[i].biomeName.equalsIgnoreCase(biomeId)) {
-                return i;
-            }
+        for (Biome biome: ForgeRegistries.BIOMES.getValuesCollection()) {
+            if (biome != null && biome.getBiomeName().equalsIgnoreCase(biomeId))
+                return Biome.getIdForBiome(biome);
         }
         return 1;
     }

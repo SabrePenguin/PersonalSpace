@@ -2,26 +2,31 @@ package me.eigenraven.personalspace.world;
 
 import java.util.Arrays;
 
+import mcp.MethodsReturnNonnullByDefault;
 import net.minecraft.entity.Entity;
-import net.minecraft.util.ChunkCoordinates;
-import net.minecraft.util.Vec3;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.DimensionType;
 import net.minecraft.world.WorldProvider;
-import net.minecraft.world.biome.BiomeGenBase;
-import net.minecraft.world.biome.WorldChunkManagerHell;
 import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.gen.IChunkGenerator;
 import net.minecraftforge.client.IRenderHandler;
 
-import cpw.mods.fml.common.FMLCommonHandler;
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
 import me.eigenraven.personalspace.CommonProxy;
 import me.eigenraven.personalspace.PersonalSpaceMod;
 import me.eigenraven.personalspace.config.Config;
+import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
+import org.jetbrains.annotations.Nullable;
+
+import javax.annotation.ParametersAreNonnullByDefault;
 
 /**
  * Based on WorldProviderEnd
  */
+@MethodsReturnNonnullByDefault
+@ParametersAreNonnullByDefault
 public class PersonalWorldProvider extends WorldProvider {
 
     DimensionConfig config;
@@ -39,20 +44,20 @@ public class PersonalWorldProvider extends WorldProvider {
 
     public DimensionConfig getConfig() {
         if (this.config == null) {
-            boolean isClient = (this.worldObj != null) ? this.worldObj.isRemote
+            boolean isClient = (this.world != null) ? this.world.isRemote
                     : FMLCommonHandler.instance().getEffectiveSide().isClient();
             if (Config.debugLogging) {
                 PersonalSpaceMod.LOG.info(
                         "PersonalWorldProvider loading config for dim {}, client {}",
-                        this.dimensionId,
+                        this.getDimension(),
                         isClient,
                         new Throwable());
             }
-            this.config = DimensionConfig.getForDimension(this.dimensionId, isClient);
+            this.config = DimensionConfig.getForDimension(this.getDimension(), isClient);
             if (this.config == null) {
                 PersonalSpaceMod.LOG.fatal(
                         "PersonalSpace couldn't find dimension config for dimension {}, detected side: {}\nknown client dimension IDs: {}\nknown server dimension IDs: {}\n",
-                        this.dimensionId,
+                        this.getDimension(),
                         isClient ? "CLIENT" : "SERVER",
                         Arrays.toString(CommonProxy.getDimensionConfigObjects(true).keys()),
                         Arrays.toString(CommonProxy.getDimensionConfigObjects(false).keys()),
@@ -62,23 +67,19 @@ public class PersonalWorldProvider extends WorldProvider {
         return this.config;
     }
 
+    // TODO: Possible error here
     @Override
-    public String getDimensionName() {
-        return "Personal World " + this.dimensionId;
+    public DimensionType getDimensionType() {
+        return DimensionType.getById(getDimension());
     }
 
     @Override
-    public void registerWorldChunkManager() {
-        getConfig();
-        this.worldChunkMgr = new WorldChunkManagerHell(BiomeGenBase.plains, 1.0F);
-    }
-
-    public IChunkProvider createChunkGenerator() {
-        return new PersonalChunkProvider(this, this.worldObj.getSeed());
+    public IChunkGenerator createChunkGenerator() {
+        return new PersonalChunkProvider(this, this.world.getSeed());
     }
 
     @SideOnly(Side.CLIENT)
-    public Vec3 getFogColor(float sunAngle, float timeSinceLastTick) {
+    public Vec3d getFogColor(float sunAngle, float timeSinceLastTick) {
         if (getConfig().getDaylightCycle() == DimensionConfig.DaylightCycle.CYCLE)
             return super.getFogColor(sunAngle, timeSinceLastTick);
         int baseColor = this.config.getSkyColor();
@@ -86,21 +87,21 @@ public class PersonalWorldProvider extends WorldProvider {
         float red = (float) (baseColor >> 16 & 255) / 255.0F;
         float green = (float) (baseColor >> 8 & 255) / 255.0F;
         float blue = (float) (baseColor & 255) / 255.0F;
-        return Vec3.createVectorHelper(red, green, blue);
+        return new Vec3d(red, green, blue);
     }
 
     @Override
-    public ChunkCoordinates getSpawnPoint() {
-        return new ChunkCoordinates(8, getConfig().getGroundLevel() + 2, 8);
+    public BlockPos getSpawnPoint() {
+        return new BlockPos(8, getConfig().getGroundLevel() + 2, 8);
     }
 
     @Override
-    public ChunkCoordinates getRandomizedSpawnPoint() {
+    public BlockPos getRandomizedSpawnPoint() {
         return getSpawnPoint();
     }
 
     @Override
-    public Vec3 getSkyColor(Entity cameraEntity, float partialTicks) {
+    public Vec3d getSkyColor(Entity cameraEntity, float partialTicks) {
         if (getConfig().getDaylightCycle() == DimensionConfig.DaylightCycle.CYCLE)
             return super.getSkyColor(cameraEntity, partialTicks);
         return getFogColor(0.0f, partialTicks);
@@ -112,11 +113,6 @@ public class PersonalWorldProvider extends WorldProvider {
     }
 
     @Override
-    public boolean isSurfaceWorld() {
-        return true;
-    }
-
-    @Override
     @SideOnly(Side.CLIENT)
     public float getCloudHeight() {
         return getConfig().isCloudsEnabled() ? 256.0F : Float.NEGATIVE_INFINITY;
@@ -124,7 +120,8 @@ public class PersonalWorldProvider extends WorldProvider {
 
     @Override
     public boolean canCoordinateBeSpawn(int x, int z) {
-        return this.worldObj.getTopBlock(x, z).getMaterial().blocksMovement();
+        BlockPos top = world.getTopSolidOrLiquidBlock(new BlockPos(x, 1, z));
+        return world.getBlockState(top).getMaterial().blocksMovement();
     }
 
     @Override
@@ -139,20 +136,15 @@ public class PersonalWorldProvider extends WorldProvider {
     }
 
     @Override
-    public boolean getWorldHasVoidParticles() {
-        return false;
-    }
-
-    @Override
     public double getVoidFogYFactor() {
         return 1.0F;
     }
 
     @Override
     public String getSaveFolder() {
-        String name = getConfig().getSaveDir(this.dimensionId);
+        String name = getConfig().getSaveDir(this.getDimension());
         if (Config.debugLogging) {
-            PersonalSpaceMod.LOG.info("Save folder for dim id {} is {}", this.dimensionId, name, new Throwable());
+            PersonalSpaceMod.LOG.info("Save folder for dim id {} is {}", this.getDimension(), name, new Throwable());
         }
         return name;
     }
@@ -198,21 +190,21 @@ public class PersonalWorldProvider extends WorldProvider {
         if (this.getConfig().isWeatherEnabled()) {
             super.calculateInitialWeather();
         } else {
-            this.worldObj.rainingStrength = 0.0F;
-            this.worldObj.thunderingStrength = 0.0F;
-            this.worldObj.prevRainingStrength = 0.0F;
-            this.worldObj.prevThunderingStrength = 0.0F;
+            this.world.rainingStrength = 0.0F;
+            this.world.thunderingStrength = 0.0F;
+            this.world.prevRainingStrength = 0.0F;
+            this.world.prevThunderingStrength = 0.0F;
         }
     }
 
     @Override
     public void updateWeather() {
-        if (!this.worldObj.isRemote && !this.getConfig().isWeatherEnabled()) {
+        if (!this.world.isRemote && !this.getConfig().isWeatherEnabled()) {
             this.resetRainAndThunder();
-            this.worldObj.rainingStrength = 0.0F;
-            this.worldObj.thunderingStrength = 0.0F;
-            this.worldObj.prevRainingStrength = 0.0F;
-            this.worldObj.prevThunderingStrength = 0.0F;
+            this.world.rainingStrength = 0.0F;
+            this.world.thunderingStrength = 0.0F;
+            this.world.prevRainingStrength = 0.0F;
+            this.world.prevThunderingStrength = 0.0F;
         } else {
             super.updateWeather();
         }
@@ -229,22 +221,17 @@ public class PersonalWorldProvider extends WorldProvider {
     }
 
     @Override
-    public boolean canBlockFreeze(int x, int y, int z, boolean byWater) {
-        return this.getConfig().isWeatherEnabled() && super.canBlockFreeze(x, y, z, byWater);
+    public boolean canBlockFreeze(BlockPos pos, boolean byWater) {
+        return this.getConfig().isWeatherEnabled() && super.canBlockFreeze(pos, byWater);
     }
 
     @Override
-    public boolean canSnowAt(int x, int y, int z, boolean checkLight) {
-        return this.getConfig().isWeatherEnabled() && super.canSnowAt(x, y, z, checkLight);
-    }
-
-    @Override
-    public ChunkCoordinates getEntrancePortalLocation() {
-        return new ChunkCoordinates(8, getAverageGroundLevel(), 8);
+    public boolean canSnowAt(BlockPos pos, boolean checkLight) {
+        return this.getConfig().isWeatherEnabled() && super.canSnowAt(pos, checkLight);
     }
 
     private void updateSkyType() {
-        if (this.worldObj == null || !this.worldObj.isRemote) {
+        if (this.world == null || !this.world.isRemote) {
             return;
         }
         DimensionConfig.SkyType currentSkyType = getConfig().getSkyType();
@@ -257,14 +244,14 @@ public class PersonalWorldProvider extends WorldProvider {
 
     @Override
     @SideOnly(Side.CLIENT)
-    public IRenderHandler getSkyRenderer() {
+    public @Nullable IRenderHandler getSkyRenderer() {
         updateSkyType();
         return super.getSkyRenderer();
     }
 
     @Override
     @SideOnly(Side.CLIENT)
-    public IRenderHandler getCloudRenderer() {
+    public @Nullable IRenderHandler getCloudRenderer() {
         updateSkyType();
         return super.getCloudRenderer();
     }
