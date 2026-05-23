@@ -7,6 +7,7 @@ import java.util.Iterator;
 import java.util.stream.Collectors;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
 import net.minecraftforge.common.config.Configuration;
 
 import me.eigenraven.personalspace.PersonalSpaceMod;
@@ -172,7 +173,7 @@ public class Config {
                 it.remove();
                 continue;
             }
-            Block block = DimensionConfig.blockFromString(parsed.blockName());
+            IBlockState block = DimensionConfig.blockFromString(parsed.blockName());
             if (block == null) {
                 PersonalSpaceMod.LOG.warn("Removing non-existent block from config: {}", entry);
                 it.remove();
