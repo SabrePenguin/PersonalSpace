@@ -17,7 +17,6 @@ import net.minecraftforge.event.world.BlockEvent;
 
 import me.eigenraven.personalspace.PersonalSpaceMod;
 import me.eigenraven.personalspace.config.Config;
-import me.eigenraven.personalspace.net.Packets;
 import me.eigenraven.personalspace.world.DimensionConfig;
 import me.eigenraven.personalspace.world.PersonalTeleporter;
 import me.eigenraven.personalspace.world.PersonalWorldProvider;
@@ -34,9 +33,6 @@ public class PortalTileEntity extends TileEntity {
     public boolean active = false;
     protected BlockPos target = null;
     public int targetDimId = 0;
-    public int targetPosX = 8;
-    public int targetPosY = 8;
-    public int targetPosZ = 8;
     public EnumFacing targetFacing = DEFAULT_FACING;
     public EnumFacing facing = DEFAULT_FACING;
 
@@ -54,9 +50,6 @@ public class PortalTileEntity extends TileEntity {
         if (tag.hasKey("target")) {
             this.targetDimId = tag.getInteger("target");
             this.target = BlockPos.fromLong(tag.getLong("targetPos"));
-            this.targetPosX = target.getX();
-            this.targetPosY = target.getY();
-            this.targetPosZ = target.getZ();
         }
         if (tag.hasKey("facing")) {
             facing = EnumFacing.byIndex(tag.getInteger("facing"));
@@ -117,16 +110,15 @@ public class PortalTileEntity extends TileEntity {
         player.server.getPlayerList().transferPlayerToDimension(player, this.targetDimId, tp);
     }
 
-    public int getTargetTeleportX() {
-        return targetPosX + targetFacing.getXOffset();
+    public BlockPos getTarget() {
+        return target;
     }
 
-    public int getTargetTeleportY() {
-        return targetPosY + targetFacing.getYOffset();
-    }
-
-    public int getTargetTeleportZ() {
-        return targetPosZ + targetFacing.getZOffset();
+    public BlockPos getTargetTeleport() {
+        return new BlockPos(
+            target.getX() + targetFacing.getXOffset(),
+            target.getY() + targetFacing.getYOffset(),
+            target.getZ() + targetFacing.getZOffset());
     }
 
     public void linkOtherPortal(boolean spawnNewPortal, EntityPlayerMP player) {
@@ -278,7 +270,7 @@ public class PortalTileEntity extends TileEntity {
             PersonalSpaceMod.INSTANCE.onDimSettingsChangeServer(targetDimId);
             this.active = true;
             this.targetDimId = targetDimId;
-            this.targetPosY = sanitized.getGroundLevel() + 1;
+            this.target = new BlockPos(target.getX(), sanitized.getGroundLevel()+1, target.getZ());
             markDirty();
             createdNewDim = true;
 

@@ -1,6 +1,7 @@
 package me.eigenraven.personalspace.world;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Teleporter;
 import net.minecraft.world.WorldServer;
 
@@ -8,22 +9,18 @@ import me.eigenraven.personalspace.block.PortalTileEntity;
 
 public class PersonalTeleporter extends Teleporter {
 
-    int x, y, z;
+    BlockPos pos;
     private PortalTileEntity sourceTeleporter;
 
-    public PersonalTeleporter(WorldServer world, int x, int y, int z) {
+    public PersonalTeleporter(WorldServer world, BlockPos pos) {
         super(world);
-        this.x = x;
-        this.y = y;
-        this.z = z;
+        this.pos = pos;
     }
 
     public PersonalTeleporter(PortalTileEntity sourceTeleporter, WorldServer world) {
         super(world);
         this.sourceTeleporter = sourceTeleporter;
-        this.x = sourceTeleporter.getTargetTeleportX();
-        this.y = sourceTeleporter.getTargetTeleportY();
-        this.z = sourceTeleporter.getTargetTeleportZ();
+        this.pos = sourceTeleporter.getPos();
     }
 
     @Override
@@ -34,9 +31,10 @@ public class PersonalTeleporter extends Teleporter {
     @Override
     public boolean placeInExistingPortal(Entity entityIn, float rotationYaw) {
         if (sourceTeleporter != null) {
-
-            double dX = sourceTeleporter.targetPosX - sourceTeleporter.getTargetTeleportX();
-            double dZ = sourceTeleporter.targetPosZ - sourceTeleporter.getTargetTeleportZ();
+            BlockPos target = sourceTeleporter.getTarget();
+            BlockPos offset = sourceTeleporter.getTargetTeleport();
+            double dX = target.getX() - offset.getX();
+            double dZ = target.getZ() - offset.getZ();
             double distanceXZ = Math.sqrt(dX * dX + dZ * dZ);
             double newYaw = Math.acos(dX / distanceXZ) * 180 / Math.PI - 90;
 
@@ -47,7 +45,7 @@ public class PersonalTeleporter extends Teleporter {
             rotationYaw = (float) newYaw;
         }
 
-        entityIn.setLocationAndAngles(x + 0.5, y + 0.1, z + 0.5, rotationYaw, 0.0F);
+        entityIn.setLocationAndAngles(pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5, rotationYaw, 0.0F);
         entityIn.motionX = 0.0F;
         entityIn.motionY = 0.0F;
         entityIn.motionZ = 0.0F;

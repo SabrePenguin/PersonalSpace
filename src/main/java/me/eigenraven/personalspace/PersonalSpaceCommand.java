@@ -99,7 +99,7 @@ public class PersonalSpaceCommand extends CommandBase {
                 y = p.getY();
                 z = p.getZ();
             }
-            PersonalTeleporter tp = new PersonalTeleporter(dimWorld, (int) x, (int) y, (int) z);
+            PersonalTeleporter tp = new PersonalTeleporter(dimWorld, new BlockPos((int) x, (int) y, (int) z));
             player.server.getPlayerList().transferPlayerToDimension(player, dim, tp);
             sender.sendMessage(
                 new TextComponentTranslation("commands.pspace.tpx", sender.getName(), dim, x, y, z));
