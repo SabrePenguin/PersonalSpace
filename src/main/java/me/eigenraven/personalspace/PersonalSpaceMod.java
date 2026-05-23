@@ -7,9 +7,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 
+import me.eigenraven.personalspace.net.PortalNetwork;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -23,9 +23,9 @@ import net.minecraftforge.fml.common.event.*;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.network.FMLNetworkEvent;
-import net.minecraftforge.fml.common.network.NetworkHandshakeEstablished;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraftforge.fml.relauncher.ReflectionHelper;
+import net.minecraftforge.fml.relauncher.Side;
 import org.apache.commons.lang3.tuple.MutablePair;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -39,7 +39,6 @@ import gnu.trove.list.array.TIntArrayList;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import me.eigenraven.personalspace.block.PortalTileEntity;
 import me.eigenraven.personalspace.config.Config;
-import me.eigenraven.personalspace.net.Packets;
 import me.eigenraven.personalspace.world.DimensionConfig;
 import me.eigenraven.personalspace.world.PersonalWorldProvider;
 
@@ -47,7 +46,7 @@ import me.eigenraven.personalspace.world.PersonalWorldProvider;
         modid = Tags.MODID,
         version = Tags.VERSION,
         name = Tags.MODNAME,
-        acceptedMinecraftVersions = "[1.7.10]",
+        acceptedMinecraftVersions = "[1.12.2]",
         dependencies = "after:utilityworlds;after:appliedenergistics2-core;after:GalaxySpace;after:Thaumcraft")
 public class PersonalSpaceMod {
 
@@ -78,11 +77,8 @@ public class PersonalSpaceMod {
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
-        if (Loader.isModLoaded("utilityworlds")) {
-            throw new RuntimeException(
-                    "Personal space mod cannot be loaded in the same instance with utilityworlds mod, because it replaces its functionality");
-        }
         proxy.preInit(event);
+        PortalNetwork.initPackets();
         GameRegistry.registerTileEntity(PortalTileEntity.class, new ResourceLocation(Tags.MODID, "personal_portal"));
     }
 
@@ -257,10 +253,10 @@ public class PersonalSpaceMod {
         float rain = world.getRainStrength(1.0F);
         float thunder = world.getThunderStrength(1.0F);
         if (rain > 0.0F) {
-            player.playerNetServerHandler.sendPacket(new S2BPacketChangeGameState(7, rain));
+//            player.playerNetServerHandler.sendPacket(new S2BPacketChangeGameState(7, rain));
         }
         if (thunder > 0.0F) {
-            player.playerNetServerHandler.sendPacket(new S2BPacketChangeGameState(8, thunder));
+//            player.playerNetServerHandler.sendPacket(new S2BPacketChangeGameState(8, thunder));
         }
     }
 
@@ -411,7 +407,7 @@ public class PersonalSpaceMod {
             try {
                 saveConfig(dimId, dimCfg);
             } catch (IOException e) {
-                LOG.error("Couldn't save dimension " + dimId, e);
+                LOG.error("Couldn't save dimension {}", dimId, e);
             }
             return true;
         });
@@ -421,13 +417,13 @@ public class PersonalSpaceMod {
         synchronized (CommonProxy.getDimensionConfigObjects(isClient)) {
             CommonProxy.getDimensionConfigObjects(isClient).forEachEntry((dimId, dimCfg) -> {
                 if (DimensionManager.isDimensionRegistered(dimId)) {
-                    FMLLog.info("Deregistering PersonalSpace dimension %d", dimId);
+                    LOG.info("Deregistering PersonalSpace dimension {}", dimId);
                     DimensionManager.unregisterDimension(dimId);
-                    if (DimensionManager.unregisterProviderType(dimId).length > 0) {
-                        FMLLog.severe(
-                                "PersonalSpace dimension id %d has other dimension ids registered for the same provider",
-                                dimId);
-                    }
+//                    if (DimensionManager.unregisterProviderType(dimId).length > 0) {
+//                        FMLLog.severe(
+//                                "PersonalSpace dimension id %d has other dimension ids registered for the same provider",
+//                                dimId);
+//                    }
                 }
                 return true;
             });
@@ -448,67 +444,20 @@ public class PersonalSpaceMod {
         }
     }
 
-    @SubscribeEvent
-    public void netEventHandler(FMLNetworkEvent.CustomNetworkEvent event) {
-        if (event.getWrappedEvent() instanceof NetworkHandshakeEstablished hs) {
-            if (hs.netHandler instanceof NetHandlerPlayServer netHandler) {
-                PacketCustom pkt = Packets.INSTANCE.sendWorldList();
-                netHandler.sendPacket(pkt.toPacket());
-            }
-        }
-    }
+//    @SubscribeEvent
+//    public void netEventHandler(FMLNetworkEvent.CustomNetworkEvent event) {
+//        if (event.getWrappedEvent() instanceof NetworkHandshakeEstablished hs) {
+//            if (hs.netHandler instanceof NetHandlerPlayServer netHandler) {
+//                PacketCustom pkt = Packets.INSTANCE.sendWorldList();
+//                netHandler.sendPacket(pkt.toPacket());
+//            }
+//        }
+//    }
 
     @SubscribeEvent
     public void clientDisconnectionHandler(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         // clear all dynamic dimensions on disconnection
         deregisterDimensions(true);
         deregisterDimensions(false);
-    }
-
-    @Mod.EventHandler
-    public void missingMapping(FMLMissingMappingsEvent event) {
-        for (FMLMissingMappingsEvent.MissingMapping mapping : event.getAll()) {
-            if (mapping.type == GameRegistry.Type.BLOCK) {
-                switch (mapping.name) {
-                    case "utilityworlds:uw_portal_mining" -> mapping
-                            .remap(GameRegistry.findBlock(MODID, "personalPortal"));
-                    case "utilityworlds:uw_portal_void" -> mapping
-                            .remap(GameRegistry.findBlock(MODID, "personalPortal_migration2"));
-                    case "utilityworlds:uw_portal_garden" -> mapping
-                            .remap(GameRegistry.findBlock(MODID, "personalPortal_migration3"));
-                    case "utilityworlds:uw_portal_return" -> mapping
-                            .remap(GameRegistry.findBlock(MODID, "personalPortal_migration4"));
-                    default -> {}
-                }
-            } else if (mapping.type == GameRegistry.Type.ITEM) {
-                switch (mapping.name) {
-                    case "utilityworlds:uw_portal_mining" -> mapping
-                            .remap(GameRegistry.findItem(MODID, "personalPortal"));
-                    case "utilityworlds:uw_portal_void" -> mapping
-                            .remap(GameRegistry.findItem(MODID, "personalPortal_migration2"));
-                    case "utilityworlds:uw_portal_garden" -> mapping
-                            .remap(GameRegistry.findItem(MODID, "personalPortal_migration3"));
-                    case "utilityworlds:uw_portal_return" -> mapping
-                            .remap(GameRegistry.findItem(MODID, "personalPortal_migration4"));
-                    default -> {}
-                }
-            }
-        }
-    }
-
-    public static void debug(String message) {
-        LOG.debug(message);
-    }
-
-    public static void info(String message) {
-        LOG.info(message);
-    }
-
-    public static void warn(String message) {
-        LOG.warn(message);
-    }
-
-    public static void error(String message) {
-        LOG.error(message);
     }
 }
