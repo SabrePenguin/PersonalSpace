@@ -13,6 +13,7 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.EnumDyeColor;
+import net.minecraft.network.PacketBuffer;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.DimensionType;
@@ -195,11 +196,11 @@ public class DimensionConfig {
 
     public DimensionConfig() {}
 
-    public void writeToPacket(MCDataOutput pkt) {
+    public void writeToPacket(PacketBuffer pkt) {
         DimensionConfigPackets.write(this, pkt);
     }
 
-    public void readFromPacket(MCDataInput pkt) {
+    public void readFromPacket(PacketBuffer pkt) {
         DimensionConfigPackets.readInto(this, pkt);
     }
 
@@ -440,7 +441,7 @@ public class DimensionConfig {
         return dimId;
     }
 
-    public static DimensionConfig fromPacket(MCDataInput pkt) {
+    public static DimensionConfig fromPacket(PacketBuffer pkt) {
         return DimensionConfigPackets.fromPacket(pkt);
     }
 
