@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.DimensionType;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.gen.IChunkGenerator;
@@ -40,6 +41,10 @@ public class PersonalWorldProvider extends WorldProvider {
     public void setDimension(int dim) {
         // Called by Forge/Vanilla immediately after the constructor
         super.setDimension(dim);
+    }
+
+    public World getWorld() {
+        return world;
     }
 
     public DimensionConfig getConfig() {
