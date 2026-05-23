@@ -132,18 +132,11 @@ public class PersonalChunkProvider implements IChunkGenerator {
                 prevBoundaryX = intervalX > 0 && mod(chunkX + 1, intervalX) == 0;
                 prevBoundaryZ = intervalZ > 0 && mod(chunkZ + 1, intervalZ) == 0;
             }
+            IBlockState stateA = cfg.getBoundaryStateA();
+            IBlockState stateB = cfg.getBoundaryStateB();
 
-            Block boundaryBlockA = cfg.getBoundaryBlockAResolved();
-            int boundaryMetaA = cfg.getBoundaryMetaA();
-            @SuppressWarnings("deprecation")
-            IBlockState stateA = boundaryBlockA != null ? boundaryBlockA.getStateFromMeta(boundaryMetaA) : Blocks.AIR.getDefaultState();
-            Block boundaryBlockB = cfg.getBoundaryBlockBResolved();
-            int boundaryMetaB = cfg.getBoundaryMetaB();
-            @SuppressWarnings("deprecation")
-            IBlockState stateB = boundaryBlockB != null ? boundaryBlockB.getStateFromMeta(boundaryMetaB) : Blocks.AIR.getDefaultState();
-
-            boolean hasA = boundaryBlockA != null && boundaryBlockA != Blocks.AIR;
-            boolean hasB = boundaryBlockB != null && boundaryBlockB != Blocks.AIR;
+            boolean hasA = stateA != null && stateA.getBlock() != Blocks.AIR;
+            boolean hasB = stateB != null && stateB.getBlock() != Blocks.AIR;
 
             boolean canDrawBoundary = hasA || hasB;
 
@@ -203,10 +196,8 @@ public class PersonalChunkProvider implements IChunkGenerator {
 
             // --- Center block generation ---
             if (cfg.isCenterEnabled() && intervalX > 0 && intervalZ > 0) {
-                Block centerBlock = cfg.getCenterBlockResolved();
-                if (centerBlock != null && centerBlock != Blocks.AIR) {
-                    @SuppressWarnings("deprecation")
-                    IBlockState centerState = centerBlock.getStateFromMeta(cfg.getCenterMeta());
+                IBlockState centerState = cfg.getCenterState();
+                if (centerState != null && centerState.getBlock() != Blocks.AIR) {
                     DimensionConfig.CenterDirection dir = cfg.getCenterDirection();
                     int dirOffX = (dir == DimensionConfig.CenterDirection.SW
                             || dir == DimensionConfig.CenterDirection.NW) ? -1 : 0;
@@ -298,20 +289,11 @@ public class PersonalChunkProvider implements IChunkGenerator {
         }
 
         DimensionConfig.GapPreset preset = cfg.getGapPreset();
-        Block gapBlockA = cfg.getGapBlockAResolved();
-        int gapMetaA = cfg.getGapMetaA();
-        @SuppressWarnings("deprecation")
-        IBlockState gapStateA = gapBlockA != null ? gapBlockA.getStateFromMeta(gapMetaA) : Blocks.AIR.getDefaultState();
-        Block gapBlockB = cfg.getGapBlockBResolved();
-        int gapMetaB = cfg.getGapMetaB();
-        @SuppressWarnings("deprecation")
-        IBlockState gapStateB = gapBlockB != null ? gapBlockB.getStateFromMeta(gapMetaB) : Blocks.AIR.getDefaultState();
-        Block gapBlockC = cfg.getGapBlockCResolved();
-        int gapMetaC = cfg.getGapMetaC();
-        @SuppressWarnings("deprecation")
-        IBlockState gapStateC = gapBlockC != null ? gapBlockC.getStateFromMeta(gapMetaC) : Blocks.AIR.getDefaultState();
+        IBlockState gapStateA = cfg.getGapStateA();
+        IBlockState gapStateB = cfg.getGapStateB();
+        IBlockState gapStateC = cfg.getGapStateC();
 
-        if (gapBlockA == null || gapBlockA == Blocks.AIR) return;
+        if (gapStateA == null || gapStateA.getBlock() == Blocks.AIR) return;
 
         int gapWidthBlocks = gapWidth * 16;
         int yLocal = groundLevel & 15;
@@ -325,7 +307,7 @@ public class PersonalChunkProvider implements IChunkGenerator {
 
                 if (preset == DimensionConfig.GapPreset.ROAD) {
                     boolean isIntersection = isGapX && isGapZ;
-                    boolean hasStripe = gapBlockB != null && gapBlockB != Blocks.AIR;
+                    boolean hasStripe = gapStateB != null && gapStateB.getBlock() != Blocks.AIR;
                     if (isIntersection) {
                         // At intersection: draw corner blocks where both edges meet
                         if (hasStripe) {

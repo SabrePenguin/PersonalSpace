@@ -1,16 +1,19 @@
 package me.eigenraven.personalspace.world;
 
 import java.io.File;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockColored;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.init.Blocks;
+import net.minecraft.item.EnumDyeColor;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.DimensionType;
 import net.minecraft.world.biome.Biome;
@@ -20,6 +23,7 @@ import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
 
+import net.minecraftforge.fml.common.registry.ForgeRegistries;
 import org.apache.commons.lang3.tuple.MutablePair;
 
 import com.google.common.collect.Lists;
@@ -30,29 +34,12 @@ import me.eigenraven.personalspace.config.AllowedBlock;
 import me.eigenraven.personalspace.config.AllowedBlockRules;
 import me.eigenraven.personalspace.config.Config;
 
+import javax.annotation.Nullable;
+
 /**
  * Current world generation settings for a given dimension
  */
 public class DimensionConfig {
-
-    public static class ParsedBlock {
-
-        private final String blockName;
-        private final int meta;
-
-        private ParsedBlock(String blockName, int meta) {
-            this.blockName = blockName;
-            this.meta = meta;
-        }
-
-        public String blockName() {
-            return blockName;
-        }
-
-        public int meta() {
-            return meta;
-        }
-    }
 
     public enum SkyType {
 
@@ -116,7 +103,7 @@ public class DimensionConfig {
         }
 
         public String getButtonTooltip() {
-            return StatCollector.translateToLocal("gui.personalWorld.skyType." + this);
+            return I18n.format("gui.personalWorld.skyType." + this);
         }
     }
 
@@ -181,32 +168,28 @@ public class DimensionConfig {
     private int thunderTime = 0;
     private boolean timeDataPersisted = false;
 
-    private String boundaryBlockA = "minecraft:wool";
-    private int boundaryMetaA = 4;
-    private String boundaryBlockB = "minecraft:wool";
-    private int boundaryMetaB = 15;
+    private IBlockState boundaryStateA = Blocks.WOOL.getDefaultState().withProperty(BlockColored.COLOR, EnumDyeColor.YELLOW);
+    private IBlockState boundaryStateB = Blocks.WOOL.getDefaultState().withProperty(BlockColored.COLOR, EnumDyeColor.BLACK);
     private int boundaryChunkIntervalX = 0;
     private int boundaryChunkIntervalZ = 0;
 
     private int gapWidth = 0;
     private GapPreset gapPreset = GapPreset.ROAD;
-    private String gapBlockA = "minecraft:wool";
-    private int gapMetaA = 15;
-    private String gapBlockB = "minecraft:wool";
-    private int gapMetaB = 0;
-    private String gapBlockC = "minecraft:wool";
-    private int gapMetaC = 0;
+    private IBlockState gapStateA = Blocks.WOOL.getDefaultState().withProperty(BlockColored.COLOR, EnumDyeColor.BLACK);
+    private IBlockState gapStateB = Blocks.WOOL.getDefaultState().withProperty(BlockColored.COLOR, EnumDyeColor.WHITE);
+    private IBlockState gapStateC = Blocks.WOOL.getDefaultState().withProperty(BlockColored.COLOR, EnumDyeColor.WHITE);
 
     private boolean centerEnabled = false;
     private CenterDirection centerDirection = CenterDirection.SE;
-    private String centerBlock = "minecraft:wool";
-    private int centerMeta = 14;
+    private IBlockState centerState = Blocks.WOOL.getDefaultState().withProperty(BlockColored.COLOR, EnumDyeColor.RED);
 
     private boolean needsSaving = true;
 
     public static final String PRESET_UW_VOID = "";
     public static final String PRESET_UW_GARDEN = "minecraft:bedrock;minecraft:dirt*3;minecraft:grass";
     public static final String PRESET_UW_MINING = "minecraft:bedrock*4;minecraft:stone*58;minecraft:dirt;minecraft:grass";
+    public static final Pattern VALIDATION_PATTERN = Pattern
+        .compile("^(\\d+\\*)?[a-z0-9_-]+:[a-z0-9_-]+(:\\d+)?(,(\\d+\\*)?[a-z0-9_-]+:[a-z0-9_-]+(:\\d+)?)*$");
     public static final Pattern PRESET_VALIDATION_PATTERN = Pattern
             .compile("^([^:\\*;]+:[^:\\*;]+(:\\d+)?(\\*\\d+)?;)*([^:\\*;]+:[^:\\*;]+(:\\d+)?(\\*\\d+)?)?$");
 
@@ -322,32 +305,18 @@ public class DimensionConfig {
             setLayers(cur.getString());
         }
 
-        cur = cfg.get(BOUNDARY, "blockA", getBoundaryBlockA());
+        cur = cfg.get(BOUNDARY, "stateA", getStringBoundaryA());
         if (write) {
-            cur.set(getBoundaryBlockA());
+            cur.set(getStringBoundaryA());
         } else {
-            setBoundaryBlockA(cur.getString());
+            setGapStateA(blockFromString(cur.getString()));
         }
 
-        cur = cfg.get(BOUNDARY, "metaA", getBoundaryMetaA(), "", 0, 15);
+        cur = cfg.get(BOUNDARY, "stateB", getStringBoundaryB());
         if (write) {
-            cur.set(getBoundaryMetaA());
+            cur.set(getStringBoundaryB());
         } else {
-            setBoundaryMetaA(cur.getInt());
-        }
-
-        cur = cfg.get(BOUNDARY, "blockB", getBoundaryBlockB());
-        if (write) {
-            cur.set(getBoundaryBlockB());
-        } else {
-            setBoundaryBlockB(cur.getString());
-        }
-
-        cur = cfg.get(BOUNDARY, "metaB", getBoundaryMetaB(), "", 0, 15);
-        if (write) {
-            cur.set(getBoundaryMetaB());
-        } else {
-            setBoundaryMetaB(cur.getInt());
+            setGapStateA(blockFromString(cur.getString()));
         }
 
         cur = cfg.get(BOUNDARY, "chunkIntervalX", getBoundaryChunkIntervalX(), "", 0, 20);
@@ -380,46 +349,25 @@ public class DimensionConfig {
             setGapPreset(GapPreset.fromOrdinal(cur.getInt()));
         }
 
-        cur = cfg.get(GAP, "blockA", getGapBlockA());
+        cur = cfg.get(GAP, "stateA", getStringGapA());
         if (write) {
-            cur.set(getGapBlockA());
+            cur.set(getStringGapA());
         } else {
-            setGapBlockA(cur.getString());
+            setGapStateA(blockFromString(cur.getString()));
         }
 
-        cur = cfg.get(GAP, "metaA", getGapMetaA(), "", 0, 15);
+        cur = cfg.get(GAP, "stateB", getStringGapB());
         if (write) {
-            cur.set(getGapMetaA());
+            cur.set(getStringGapB());
         } else {
-            setGapMetaA(cur.getInt());
+            setGapStateA(blockFromString(cur.getString()));
         }
 
-        cur = cfg.get(GAP, "blockB", getGapBlockB());
+        cur = cfg.get(GAP, "stateC", getStringGapC());
         if (write) {
-            cur.set(getGapBlockB());
+            cur.set(getStringGapC());
         } else {
-            setGapBlockB(cur.getString());
-        }
-
-        cur = cfg.get(GAP, "metaB", getGapMetaB(), "", 0, 15);
-        if (write) {
-            cur.set(getGapMetaB());
-        } else {
-            setGapMetaB(cur.getInt());
-        }
-
-        cur = cfg.get(GAP, "blockC", getGapBlockC());
-        if (write) {
-            cur.set(getGapBlockC());
-        } else {
-            setGapBlockC(cur.getString());
-        }
-
-        cur = cfg.get(GAP, "metaC", getGapMetaC(), "", 0, 15);
-        if (write) {
-            cur.set(getGapMetaC());
-        } else {
-            setGapMetaC(cur.getInt());
+            setGapStateA(blockFromString(cur.getString()));
         }
 
         final String CENTER = "center";
@@ -438,18 +386,11 @@ public class DimensionConfig {
             setCenterDirection(CenterDirection.fromOrdinal(cur.getInt()));
         }
 
-        cur = cfg.get(CENTER, "block", getCenterBlock());
+        cur = cfg.get(CENTER, "state", getStringCenter());
         if (write) {
-            cur.set(getCenterBlock());
+            cur.set(getStringCenter());
         } else {
-            setCenterBlock(cur.getString());
-        }
-
-        cur = cfg.get(CENTER, "meta", getCenterMeta(), "", 0, 15);
-        if (write) {
-            cur.set(getCenterMeta());
-        } else {
-            setCenterMeta(cur.getInt());
+            setGapStateA(blockFromString(cur.getString()));
         }
 
         final String TIME = "time";
@@ -535,27 +476,20 @@ public class DimensionConfig {
             this.setGeneratingTrees(source.isGeneratingTrees());
             this.setGeneratingVegetation(source.isGeneratingVegetation());
             this.layers = source.layers;
-
-            this.setBoundaryBlockA(source.getBoundaryBlockA());
-            this.setBoundaryMetaA(source.getBoundaryMetaA());
-            this.setBoundaryBlockB(source.getBoundaryBlockB());
-            this.setBoundaryMetaB(source.getBoundaryMetaB());
+            this.setBoundaryStateA(source.getBoundaryStateA());
+            this.setBoundaryStateB(source.getBoundaryStateB());
             this.setBoundaryChunkIntervalX(source.getBoundaryChunkIntervalX());
             this.setBoundaryChunkIntervalZ(source.getBoundaryChunkIntervalZ());
 
             this.setGapWidth(source.getGapWidth());
             this.setGapPreset(source.getGapPreset());
-            this.setGapBlockA(source.getGapBlockA());
-            this.setGapMetaA(source.getGapMetaA());
-            this.setGapBlockB(source.getGapBlockB());
-            this.setGapMetaB(source.getGapMetaB());
-            this.setGapBlockC(source.getGapBlockC());
-            this.setGapMetaC(source.getGapMetaC());
+            this.setGapStateA(source.getGapStateA());
+            this.setGapStateB(source.getGapStateB());
+            this.setGapStateC(source.getGapStateC());
 
             this.setCenterEnabled(source.isCenterEnabled());
             this.setCenterDirection(source.getCenterDirection());
-            this.setCenterBlock(source.getCenterBlock());
-            this.setCenterMeta(source.getCenterMeta());
+            this.setCenterState(source.getCenterState());
 
             this.needsSaving = true;
         }
@@ -831,34 +765,37 @@ public class DimensionConfig {
             return Lists.newArrayList();
         }
         preset = preset.replaceAll("\\s+", "");
-        if (preset.isEmpty() || !PRESET_VALIDATION_PATTERN.matcher(preset).matches()) {
+        if (preset.isEmpty() || !VALIDATION_PATTERN.matcher(preset).matches()) {
             return Lists.newArrayList();
         }
         ArrayList<FlatLayerInfo> infos = new ArrayList<>();
         int currY = 0;
-        for (String layerStr : preset.split(";")) {
+        for (String layerStr : preset.split(",")) {
             if (layerStr.isEmpty()) {
                 continue;
             }
             // Format: modid:block:meta*count or modid:block*count (meta defaults to 0)
+            // Format: count*modid:block:meta
             String[] components = layerStr.split("\\*", 2);
-            String blockPart = components[0];
             int blockCount = 1;
+            String blockPart;
             if (components.length > 1) {
                 try {
-                    blockCount = Integer.parseInt(components[1]);
+                    blockCount = Integer.parseInt(components[0]);
                 } catch (NumberFormatException nfe) {
                     return Lists.newArrayList();
                 }
+                blockPart = components[1];
+            } else {
+                blockPart = components[0];
             }
             blockCount = MathHelper.clamp(blockCount, 1, 255);
-
-            ParsedBlock parsedBlock = parseBlock(blockPart);
-            Block block = blockFromParsedBlock(parsedBlock);
-            if (block == null) {
+            IBlockState parsedBlock = parseBlock(blockPart);
+            if (parsedBlock == null) {
                 return Lists.newArrayList();
             }
-            FlatLayerInfo info = new FlatLayerInfo(blockCount, block, parsedBlock.meta());
+            Block block = parsedBlock.getBlock();
+            FlatLayerInfo info = new FlatLayerInfo(3, blockCount, parsedBlock.getBlock(), block.getMetaFromState(parsedBlock));
             info.setMinY(currY);
             infos.add(info);
             currY += blockCount;
@@ -884,23 +821,22 @@ public class DimensionConfig {
             if (count < 1) {
                 continue;
             }
-            GameRegistry.UniqueIdentifier block = GameRegistry.findUniqueIdentifierFor(info.func_151536_b());
-            if (block == null) {
-                block = new GameRegistry.UniqueIdentifier("minecraft:air");
-            }
-            b.append(block.modId);
-            b.append(':');
-            b.append(block.name);
-            int meta = info.getFillBlockMeta();
-            if (meta != 0) {
-                b.append(':');
-                b.append(meta);
+            IBlockState blockState = info.getLayerMaterial();
+            ResourceLocation location = blockState.getBlock().getRegistryName();
+            if (location == null) {
+                location = new ResourceLocation("minecraft:air");
             }
             if (count > 1) {
                 b.append('*');
                 b.append(count);
             }
-            b.append(';');
+            b.append(location);
+            int meta = blockState.getBlock().getMetaFromState(blockState);
+            if (meta != 0) {
+                b.append(':');
+                b.append(meta);
+            }
+            b.append(',');
         }
         if (b.length() > 0) {
             b.deleteCharAt(b.length() - 1);
@@ -919,34 +855,33 @@ public class DimensionConfig {
         return meta != 0 ? blockName + ":" + meta : blockName;
     }
 
+    private static String encodeBlockstate(IBlockState state) {
+        Block block = state.getBlock();
+        int meta = block.getMetaFromState(state);
+        return meta != 0 ? block.getRegistryName() + ":" + meta : block.getRegistryName().toString();
+    }
+
     /**
      * Parses a block string in modid:name or modid:name:meta format.
      */
-    private static ParsedBlock parseBlock(String blockStr) {
-        // blockStr is like "minecraft:stone" or "minecraft:stone:3"
-        int lastColon = blockStr.lastIndexOf(':');
-        int firstColon = blockStr.indexOf(':');
-        if (lastColon > firstColon && lastColon >= 0) {
-            // Has meta part
-            String name = blockStr.substring(0, lastColon);
+    @SuppressWarnings("deprecation")
+    private static @Nullable IBlockState parseBlock(String blockStr) {
+        String[] segments = blockStr.split(":");
+        String modid = segments[0];
+        String blockName = segments[1];
+        ResourceLocation location = new ResourceLocation(modid, blockName);
+        Block block = ForgeRegistries.BLOCKS.getValue(location);
+        if (block == null)
+            return null;
+        if (segments.length == 3) {
             try {
-                int meta = Integer.parseInt(blockStr.substring(lastColon + 1));
-                return new ParsedBlock(name, meta);
-            } catch (NumberFormatException e) {
-                // Not a valid meta, treat whole string as block name
-                return new ParsedBlock(blockStr, 0);
+                return block.getStateFromMeta(Integer.parseInt(segments[2]));
+            } catch (NumberFormatException nf) {
+                PersonalSpaceMod.LOG.warn("Not a valid metadata, returning default state");
+                return block.getDefaultState();
             }
         }
-        return new ParsedBlock(blockStr, 0);
-    }
-
-    private static Block blockFromParsedBlock(ParsedBlock parsedBlock) {
-        String blockName = parsedBlock.blockName();
-        int separator = blockName.indexOf(':');
-        if (separator <= 0 || separator != blockName.lastIndexOf(':') || separator >= blockName.length() - 1) {
-            return null;
-        }
-        return GameRegistry.findBlock(blockName.substring(0, separator), blockName.substring(separator + 1));
+        return block.getDefaultState();
     }
 
     /**
@@ -961,20 +896,20 @@ public class DimensionConfig {
         sb.append(getLayersAsString());
         // Boundary section
         sb.append("|B,");
-        sb.append(encodeBlock(getBoundaryBlockA(), getBoundaryMetaA())).append(',');
-        sb.append(encodeBlock(getBoundaryBlockB(), getBoundaryMetaB())).append(',');
+        sb.append(encodeBlockstate(getBoundaryStateA())).append(',');
+        sb.append(encodeBlockstate(getBoundaryStateB())).append(',');
         sb.append(getBoundaryChunkIntervalX()).append(',').append(getBoundaryChunkIntervalZ());
         // Gap section
         sb.append("|G,");
         sb.append(getGapWidth()).append(',').append(getGapPreset().ordinal()).append(',');
-        sb.append(encodeBlock(getGapBlockA(), getGapMetaA())).append(',');
-        sb.append(encodeBlock(getGapBlockB(), getGapMetaB())).append(',');
-        sb.append(encodeBlock(getGapBlockC(), getGapMetaC()));
+        sb.append(encodeBlockstate(getGapStateA())).append(',');
+        sb.append(encodeBlockstate(getGapStateB())).append(',');
+        sb.append(encodeBlockstate(getGapStateC()));
         // Center section
-        if (isCenterEnabled() && !getCenterBlock().isEmpty()) {
+        if (isCenterEnabled() && getCenterState().getBlock() != Blocks.AIR) {
             sb.append("|C,");
             sb.append(1).append(',').append(getCenterDirection().ordinal()).append(',');
-            sb.append(encodeBlock(getCenterBlock(), getCenterMeta()));
+            sb.append(encodeBlockstate(getCenterState()));
         }
         return sb.toString();
     }
@@ -1023,12 +958,10 @@ public class DimensionConfig {
                         if (parts.length < 5) {
                             return false;
                         }
-                        ParsedBlock bA = parseBlock(parts[1]);
-                        target.setBoundaryBlockA(bA.blockName());
-                        target.setBoundaryMetaA(bA.meta());
-                        ParsedBlock bB = parseBlock(parts[2]);
-                        target.setBoundaryBlockB(bB.blockName());
-                        target.setBoundaryMetaB(bB.meta());
+                        IBlockState blockA = parseBlock(parts[1]);
+                        target.setBoundaryStateA(blockA);
+                        IBlockState blockB = parseBlock(parts[2]);
+                        target.setBoundaryStateB(blockB);
                         target.setBoundaryChunkIntervalX(Integer.parseInt(parts[3]));
                         target.setBoundaryChunkIntervalZ(Integer.parseInt(parts[4]));
                         break;
@@ -1038,15 +971,12 @@ public class DimensionConfig {
                         }
                         target.setGapWidth(Integer.parseInt(parts[1]));
                         target.setGapPreset(GapPreset.fromOrdinal(Integer.parseInt(parts[2])));
-                        ParsedBlock gA = parseBlock(parts[3]);
-                        target.setGapBlockA(gA.blockName());
-                        target.setGapMetaA(gA.meta());
-                        ParsedBlock gB = parseBlock(parts[4]);
-                        target.setGapBlockB(gB.blockName());
-                        target.setGapMetaB(gB.meta());
-                        ParsedBlock gC = parseBlock(parts[5]);
-                        target.setGapBlockC(gC.blockName());
-                        target.setGapMetaC(gC.meta());
+                        IBlockState gA = parseBlock(parts[3]);
+                        target.setGapStateA(gA);
+                        IBlockState gB = parseBlock(parts[3]);
+                        target.setGapStateB(gB);
+                        IBlockState gC = parseBlock(parts[3]);
+                        target.setGapStateC(gC);
                         break;
                     case "C":
                         if (parts.length < 4 || parts[1].isEmpty() || parts[2].isEmpty() || parts[3].isEmpty()) {
@@ -1056,9 +986,8 @@ public class DimensionConfig {
                         if (centerEnabled != 0) {
                             target.setCenterEnabled(true);
                             target.setCenterDirection(CenterDirection.fromOrdinal(Integer.parseInt(parts[2])));
-                            ParsedBlock cB = parseBlock(parts[3]);
-                            target.setCenterBlock(cB.blockName());
-                            target.setCenterMeta(cB.meta());
+                            IBlockState cB = parseBlock(parts[3]);
+                            target.setCenterState(cB);
                         }
                         break;
                     default:
@@ -1085,19 +1014,17 @@ public class DimensionConfig {
         List<String> rawRules = onClient ? PersonalSpaceMod.clientAllowedBlocks : new ArrayList<>(Config.allowedBlocks);
         List<AllowedBlock> rules = AllowedBlockRules.parseAll(rawRules);
         for (FlatLayerInfo info : infos) {
-            Block block = info.func_151536_b();
-            if (block == null) {
-                return false;
-            }
-            if (block == Blocks.air) {
+            IBlockState state = info.getLayerMaterial();
+            Block block = state.getBlock();
+            if (block == Blocks.AIR) {
                 continue;
             }
-            GameRegistry.UniqueIdentifier blockId = GameRegistry.findUniqueIdentifierFor(block);
-            if (blockId == null) {
+            ResourceLocation location = block.getRegistryName();
+            if (location == null) {
                 return false;
             }
-            String blockName = blockId.toString();
-            int meta = info.getFillBlockMeta();
+            String blockName = location.toString();
+            int meta = block.getMetaFromState(state);
             AllowedBlock rule = AllowedBlockRules.findByBlockName(rules, blockName);
             if (rule == null || !rule.isMetaAllowed(meta)) {
                 return false;
@@ -1167,74 +1094,55 @@ public class DimensionConfig {
         return MathHelper.clamp(y, 0, 255);
     }
 
-    public static String blockToString(Block block) {
-        if (block == null) {
-            return "";
-        }
-        GameRegistry.UniqueIdentifier uid = GameRegistry.findUniqueIdentifierFor(block);
-        if (uid == null) {
-            return "";
-        }
-        return uid.modId + ":" + uid.name;
-    }
-
-    public static Block blockFromString(String name) {
+    public static IBlockState blockFromString(String name) {
         if (name == null || name.trim().isEmpty()) {
             return null;
         }
-        return blockFromParsedBlock(parseBlock(name.trim()));
+        return parseBlock(name.trim());
     }
 
-    public String getBoundaryBlockA() {
-        return boundaryBlockA == null ? "" : boundaryBlockA;
+    private String blockstateToString(IBlockState state) {
+        Block block = state.getBlock();
+        int meta = block.getMetaFromState(state);
+        return meta != 0 ? block.getRegistryName() + ":" + meta : block.getRegistryName().toString();
     }
 
-    public void setBoundaryBlockA(String boundaryBlockA) {
-        if (boundaryBlockA == null) {
-            boundaryBlockA = "";
-        }
-        if (!this.getBoundaryBlockA().equals(boundaryBlockA)) {
+    public void setBoundaryStateA(@Nullable IBlockState boundaryStateA) {
+        if (boundaryStateA == null)
+            return; //TODO
+        Block newState = boundaryStateA.getBlock();
+        Block oldState = this.boundaryStateA.getBlock();
+        if (newState != oldState && newState.getMetaFromState(boundaryStateA) != oldState.getMetaFromState(this.boundaryStateA)) {
             this.needsSaving = true;
-            this.boundaryBlockA = boundaryBlockA;
+            this.boundaryStateA = boundaryStateA;
         }
     }
 
-    public int getBoundaryMetaA() {
-        return boundaryMetaA;
+    public IBlockState getBoundaryStateA() {
+        return boundaryStateA;
     }
 
-    public void setBoundaryMetaA(int boundaryMetaA) {
-        int v = Math.max(boundaryMetaA, 0);
-        if (this.boundaryMetaA != v) {
+    public String getStringBoundaryA() {
+        return blockstateToString(boundaryStateA);
+    }
+
+    public void setBoundaryStateB(@Nullable IBlockState boundaryStateB) {
+        if (boundaryStateB == null)
+            return; //TODO
+        Block newState = boundaryStateB.getBlock();
+        Block oldState = this.boundaryStateB.getBlock();
+        if (newState != oldState && newState.getMetaFromState(boundaryStateB) != oldState.getMetaFromState(this.boundaryStateB)) {
             this.needsSaving = true;
-            this.boundaryMetaA = v;
+            this.boundaryStateB = boundaryStateB;
         }
     }
 
-    public String getBoundaryBlockB() {
-        return boundaryBlockB == null ? "" : boundaryBlockB;
+    public IBlockState getBoundaryStateB() {
+        return boundaryStateB;
     }
 
-    public void setBoundaryBlockB(String boundaryBlockB) {
-        if (boundaryBlockB == null) {
-            boundaryBlockB = "";
-        }
-        if (!this.getBoundaryBlockB().equals(boundaryBlockB)) {
-            this.needsSaving = true;
-            this.boundaryBlockB = boundaryBlockB;
-        }
-    }
-
-    public int getBoundaryMetaB() {
-        return boundaryMetaB;
-    }
-
-    public void setBoundaryMetaB(int boundaryMetaB) {
-        int v = Math.max(boundaryMetaB, 0);
-        if (this.boundaryMetaB != v) {
-            this.needsSaving = true;
-            this.boundaryMetaB = v;
-        }
+    public String getStringBoundaryB() {
+        return blockstateToString(boundaryStateB);
     }
 
     public int getBoundaryChunkIntervalX() {
@@ -1261,14 +1169,6 @@ public class DimensionConfig {
         }
     }
 
-    public Block getBoundaryBlockAResolved() {
-        return blockFromString(boundaryBlockA);
-    }
-
-    public Block getBoundaryBlockBResolved() {
-        return blockFromString(boundaryBlockB);
-    }
-
     public int getGapWidth() {
         return gapWidth;
     }
@@ -1292,94 +1192,61 @@ public class DimensionConfig {
         }
     }
 
-    public String getGapBlockA() {
-        return gapBlockA == null ? "" : gapBlockA;
-    }
-
-    public void setGapBlockA(String gapBlockA) {
-        if (gapBlockA == null) {
-            gapBlockA = "";
-        }
-        if (!this.getGapBlockA().equals(gapBlockA)) {
+    public void setGapStateA(@Nullable IBlockState gapStateA) {
+        if (gapStateA == null)
+            return; //TODO
+        Block newState = gapStateA.getBlock();
+        Block oldState = this.gapStateA.getBlock();
+        if (newState != oldState && newState.getMetaFromState(gapStateA) != oldState.getMetaFromState(this.gapStateA)) {
             this.needsSaving = true;
-            this.gapBlockA = gapBlockA;
+            this.gapStateA = gapStateA;
         }
     }
 
-    public int getGapMetaA() {
-        return gapMetaA;
+    public IBlockState getGapStateA() {
+        return gapStateA;
     }
 
-    public void setGapMetaA(int gapMetaA) {
-        int v = Math.max(gapMetaA, 0);
-        if (this.gapMetaA != v) {
+    public String getStringGapA() {
+        return blockstateToString(gapStateA);
+    }
+
+    public void setGapStateB(@Nullable IBlockState gapStateB) {
+        if (gapStateB == null)
+            return; //TODO
+        Block newState = gapStateB.getBlock();
+        Block oldState = this.gapStateB.getBlock();
+        if (newState != oldState && newState.getMetaFromState(gapStateB) != oldState.getMetaFromState(this.gapStateB)) {
             this.needsSaving = true;
-            this.gapMetaA = v;
+            this.gapStateB = gapStateB;
         }
     }
 
-    public String getGapBlockB() {
-        return gapBlockB == null ? "" : gapBlockB;
+    public IBlockState getGapStateB() {
+        return gapStateB;
     }
 
-    public void setGapBlockB(String gapBlockB) {
-        if (gapBlockB == null) {
-            gapBlockB = "";
-        }
-        if (!this.getGapBlockB().equals(gapBlockB)) {
+    public String getStringGapB() {
+        return blockstateToString(gapStateB);
+    }
+
+    public void setGapStateC(@Nullable IBlockState gapStateC) {
+        if (gapStateC == null)
+            return; //TODO
+        Block newState = gapStateC.getBlock();
+        Block oldState = this.gapStateC.getBlock();
+        if (newState != oldState && newState.getMetaFromState(gapStateC) != oldState.getMetaFromState(this.gapStateC)) {
             this.needsSaving = true;
-            this.gapBlockB = gapBlockB;
+            this.gapStateC = gapStateC;
         }
     }
 
-    public int getGapMetaB() {
-        return gapMetaB;
+    public IBlockState getGapStateC() {
+        return gapStateC;
     }
 
-    public void setGapMetaB(int gapMetaB) {
-        int v = Math.max(gapMetaB, 0);
-        if (this.gapMetaB != v) {
-            this.needsSaving = true;
-            this.gapMetaB = v;
-        }
-    }
-
-    public Block getGapBlockAResolved() {
-        return blockFromString(gapBlockA);
-    }
-
-    public Block getGapBlockBResolved() {
-        return blockFromString(gapBlockB);
-    }
-
-    public String getGapBlockC() {
-        return gapBlockC == null ? "" : gapBlockC;
-    }
-
-    public void setGapBlockC(String gapBlockC) {
-        if (gapBlockC == null) {
-            gapBlockC = "";
-        }
-        if (!this.getGapBlockC().equals(gapBlockC)) {
-            this.needsSaving = true;
-            this.gapBlockC = gapBlockC;
-        }
-    }
-
-    public int getGapMetaC() {
-        return gapMetaC;
-    }
-
-    public void setGapMetaC(int gapMetaC) {
-        int v = Math.max(gapMetaC, 0);
-        if (this.gapMetaC != v) {
-            this.needsSaving = true;
-            this.gapMetaC = v;
-        }
-    }
-
-    public Block getGapBlockCResolved() {
-        return blockFromString(gapBlockC);
+    public String getStringGapC() {
+        return blockstateToString(gapStateC);
     }
 
     public boolean isCenterEnabled() {
@@ -1404,33 +1271,22 @@ public class DimensionConfig {
         }
     }
 
-    public String getCenterBlock() {
-        return centerBlock == null ? "" : centerBlock;
-    }
-
-    public void setCenterBlock(String centerBlock) {
-        if (centerBlock == null) {
-            centerBlock = "";
-        }
-        if (!this.getCenterBlock().equals(centerBlock)) {
+    public void setCenterState(@Nullable IBlockState centerState) {
+        if (centerState == null)
+            return; //TODO
+        Block newState = centerState.getBlock();
+        Block oldState = this.centerState.getBlock();
+        if (newState != oldState && newState.getMetaFromState(centerState) != oldState.getMetaFromState(this.centerState)) {
             this.needsSaving = true;
-            this.centerBlock = centerBlock;
+            this.centerState = centerState;
         }
     }
 
-    public int getCenterMeta() {
-        return centerMeta;
+    public IBlockState getCenterState() {
+        return centerState;
     }
 
-    public void setCenterMeta(int centerMeta) {
-        int v = Math.max(centerMeta, 0);
-        if (this.centerMeta != v) {
-            this.needsSaving = true;
-            this.centerMeta = v;
-        }
-    }
-
-    public Block getCenterBlockResolved() {
-        return blockFromString(centerBlock);
+    public String getStringCenter() {
+        return blockstateToString(centerState);
     }
 }
