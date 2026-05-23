@@ -2,6 +2,10 @@ package me.eigenraven.personalspace;
 
 import java.util.List;
 
+import mcp.MethodsReturnNonnullByDefault;
+import me.eigenraven.personalspace.block.Portal;
+import me.eigenraven.personalspace.net.MessageUpdateWorldList;
+import me.eigenraven.personalspace.net.PortalNetwork;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
@@ -24,6 +28,10 @@ import me.eigenraven.personalspace.world.DimensionConfig;
 import me.eigenraven.personalspace.world.PersonalTeleporter;
 import org.jetbrains.annotations.Nullable;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class PersonalSpaceCommand extends CommandBase {
 
     @Override
@@ -46,7 +54,7 @@ public class PersonalSpaceCommand extends CommandBase {
 
     @Override
     public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
-        if (args.length < 1 || sender == null) {
+        if (args.length < 1) {
             throw new WrongUsageException("commands.pspace.usage");
         }
         if (args[0].equalsIgnoreCase("ls")) {
@@ -132,7 +140,7 @@ public class PersonalSpaceCommand extends CommandBase {
                 y = p.getY();
                 z = p.getZ();
             }
-            ItemStack itemstack = new ItemStack(PersonalSpaceMod.BLOCK_PORTAL, 1, 0);
+            ItemStack itemstack = new ItemStack(Portal.personal_space_portal, 1, 0);
             NBTTagCompound tag = new NBTTagCompound();
             tag.setBoolean("active", true);
             tag.setIntArray("target", new int[] { dim, (int) x, (int) y, (int) z });
@@ -152,7 +160,7 @@ public class PersonalSpaceCommand extends CommandBase {
                 throw new CommandException("commands.pspace.badDimension");
             }
             cfg.setAllowGenerationChanges(true);
-            Packets.INSTANCE.sendWorldList().sendToClients();
+            PortalNetwork.INSTANCE.sendToAll(new MessageUpdateWorldList());
             sender.sendMessage(
                 new TextComponentTranslation(
                     "commands.pspace.allow-worldgen-change",
@@ -166,8 +174,7 @@ public class PersonalSpaceCommand extends CommandBase {
                 throw new CommandException("commands.pspace.reload-config.fail");
             }
             Config.synchronizeConfiguration(configFile);
-            Config.validateBlocks();
-            Packets.INSTANCE.sendWorldList().sendToClients();
+            PortalNetwork.INSTANCE.sendToAll(new MessageUpdateWorldList());
             sender.sendMessage(new TextComponentTranslation("commands.pspace.reload-config.success"));
             return;
         }
