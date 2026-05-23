@@ -1,6 +1,8 @@
 package me.eigenraven.personalspace.block;
 
 import mcp.MethodsReturnNonnullByDefault;
+import me.eigenraven.personalspace.net.MessageUpdateWorldList;
+import me.eigenraven.personalspace.net.PortalNetwork;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
@@ -190,7 +192,7 @@ public class PortalTileEntity extends TileEntity {
     }
 
     public void updateSettings(EntityPlayerMP player, DimensionConfig unsafeConfig) {
-        if (world.isRemote || player == null) {
+        if (world.isRemote) {
             return;
         }
         if (!world.canMineBlockBody(player, pos)) {
@@ -276,7 +278,7 @@ public class PortalTileEntity extends TileEntity {
 
             linkOtherPortal(true, player);
         }
-//        Packets.INSTANCE.sendWorldList().sendToClients(); //TODO
+        PortalNetwork.INSTANCE.sendToAll(new MessageUpdateWorldList());
         if (createdNewDim) {
             player.sendMessage(new TextComponentTranslation("chat.personalWorld.created"));
         } else if (changed) {

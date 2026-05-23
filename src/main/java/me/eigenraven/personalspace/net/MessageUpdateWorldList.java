@@ -1,7 +1,9 @@
 package me.eigenraven.personalspace.net;
 
 import io.netty.buffer.ByteBuf;
+import me.eigenraven.personalspace.CommonProxy;
 import me.eigenraven.personalspace.PersonalSpaceMod;
+import me.eigenraven.personalspace.world.DimensionConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.util.IThreadListener;
@@ -40,15 +42,15 @@ public class MessageUpdateWorldList implements IMessage {
         listToPkt(pkt, clientAllowedBoundaryBlocks);
         listToPkt(pkt, clientAllowedGapBlocks);
         listToPkt(pkt, clientAllowedCenterBlocks);
-        //        // Send all dimconfigs
-        //        synchronized (CommonProxy.getDimensionConfigObjects(false)) {
-        //            pkt.writeVarInt(CommonProxy.getDimensionConfigObjects(false).size());
-        //            CommonProxy.getDimensionConfigObjects(false).forEachEntry((dimId, dimCfg) -> {
-        //                pkt.writeVarInt(dimId);
-        //                dimCfg.writeToPacket(pkt);
-        //                return true;
-        //            });
-        //        }
+        // Send all dimconfigs
+        synchronized (CommonProxy.getDimensionConfigObjects(false)) {
+            pkt.writeVarInt(CommonProxy.getDimensionConfigObjects(false).size());
+            CommonProxy.getDimensionConfigObjects(false).forEachEntry((dimId, dimCfg) -> {
+                pkt.writeVarInt(dimId);
+                dimCfg.writeToPacket(pkt);
+                return true;
+            });
+        }
     }
 
     private void listToPkt(PacketBuffer buffer, List<String> list) {
@@ -66,13 +68,12 @@ public class MessageUpdateWorldList implements IMessage {
         clientAllowedBoundaryBlocks = pktToList(pkt);
         clientAllowedGapBlocks = pktToList(pkt);
         clientAllowedCenterBlocks = pktToList(pkt);
-        //int dimConfigs = pkt.readVarInt();
-        // TODO:
-        //        for (int i = 0; i < dimConfigs; i++) {
-        //            int dimId = pkt.readVarInt();
-        //            DimensionConfig cfg = DimensionConfig.fromPacket(pkt);
-        //            cfg.registerWithDimensionManager(dimId, true);
-        //        }
+        int dimConfigs = pkt.readVarInt();
+        for (int i = 0; i < dimConfigs; i++) {
+            int dimId = pkt.readVarInt();
+            DimensionConfig cfg = DimensionConfig.fromPacket(pkt);
+            cfg.registerWithDimensionManager(dimId, true);
+        }
     }
 
     private List<String> pktToList(PacketBuffer buffer) {

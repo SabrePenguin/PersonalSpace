@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 
+import me.eigenraven.personalspace.net.MessageUpdateWorldList;
 import me.eigenraven.personalspace.net.PortalNetwork;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
@@ -272,7 +273,7 @@ public class PersonalSpaceMod {
         try {
             saveConfig(provider.getDimension(), config);
         } catch (IOException e) {
-            LOG.error("Couldn't save dimension " + provider.getDimension() + " on unload", e);
+            LOG.error("Couldn't save dimension {} on unload", provider.getDimension(), e);
         }
     }
 
@@ -444,15 +445,11 @@ public class PersonalSpaceMod {
         }
     }
 
-//    @SubscribeEvent
-//    public void netEventHandler(FMLNetworkEvent.CustomNetworkEvent event) {
-//        if (event.getWrappedEvent() instanceof NetworkHandshakeEstablished hs) {
-//            if (hs.netHandler instanceof NetHandlerPlayServer netHandler) {
-//                PacketCustom pkt = Packets.INSTANCE.sendWorldList();
-//                netHandler.sendPacket(pkt.toPacket());
-//            }
-//        }
-//    }
+    @SubscribeEvent
+    public void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.player instanceof EntityPlayerMP mp)
+            PortalNetwork.INSTANCE.sendTo(new MessageUpdateWorldList(), mp);
+    }
 
     @SubscribeEvent
     public void clientDisconnectionHandler(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
