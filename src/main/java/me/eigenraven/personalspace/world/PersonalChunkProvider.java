@@ -1,9 +1,6 @@
 package me.eigenraven.personalspace.world;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-import java.util.Random;
+import java.util.*;
 
 import mcp.MethodsReturnNonnullByDefault;
 import net.minecraft.block.Block;
@@ -383,7 +380,7 @@ public class PersonalChunkProvider implements IChunkGenerator {
 
     @Override
     public List<Biome.SpawnListEntry> getPossibleCreatures(EnumCreatureType creatureType, BlockPos pos) {
-        return List.of();
+        return Collections.emptyList();
     }
 
     @Override

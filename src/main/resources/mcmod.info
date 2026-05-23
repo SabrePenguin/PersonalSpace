@@ -2,11 +2,11 @@
   "modListVersion": 2,
   "modList": [
     {
-      "modid": "${modId}",
-      "name": "${modName}",
+      "modid": "${modid}",
+      "name": "${modname}",
       "description": "Personal, customizable dimensions for players",
-      "version": "${modVersion}",
-      "mcversion": "${minecraftVersion}",
+      "version": "${version}",
+      "mcversion": "${mcversion}",
       "url": "https://github.com/GTNewHorizons/PersonalSpace",
       "updateUrl": "",
       "authorList": [

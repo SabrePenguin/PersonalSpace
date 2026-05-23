@@ -52,6 +52,16 @@ public class PortalBlock extends Block implements ITileEntityProvider {
         return new BlockStateContainer(this, FACING);
     }
 
+    @Override
+    public IBlockState getStateFromMeta(int meta) {
+        return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta));
+    }
+
+    @Override
+    public int getMetaFromState(IBlockState state) {
+        return state.getValue(FACING).getIndex();
+    }
+
     @Override //TODO: Tesr?
     public EnumBlockRenderType getRenderType(IBlockState state) {
         return EnumBlockRenderType.MODEL;

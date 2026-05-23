@@ -14,7 +14,7 @@ import net.minecraftforge.fml.common.registry.GameRegistry;
 @Mod.EventBusSubscriber(modid = Tags.MODID)
 @GameRegistry.ObjectHolder(Tags.MODID)
 public class Portal {
-    public static PortalBlock personal_space_portal = null;
+    public static final PortalBlock personal_space_portal = null;
 
     @SubscribeEvent
     public static void registerBlocks(RegistryEvent.Register<Block> event) {
