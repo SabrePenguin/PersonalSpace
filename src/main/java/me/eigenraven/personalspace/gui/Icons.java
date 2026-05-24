@@ -2,10 +2,8 @@ package me.eigenraven.personalspace.gui;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.renderer.OpenGlHelper;
-import net.minecraft.client.renderer.RenderHelper;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.entity.RenderItem;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
@@ -45,6 +43,7 @@ public enum Icons {
     ALL(0, 0, 256, 256);
 
     public static final double TEXTURE_DIM = 256;
+    public static final float TEXTURE_DIM_F = 256;
     public static final String TEXTURE_PATH = "personalspace:textures/widgets.png";
     public static final ResourceLocation TEXTURE_LOC = new ResourceLocation(TEXTURE_PATH);
 
@@ -66,22 +65,14 @@ public enum Icons {
         Minecraft.getMinecraft().getTextureManager().bindTexture(Icons.TEXTURE_LOC);
     }
 
-    private static void tSquare(double x, double y, double w, double h, double u0, double v0, double u1, double v1) {
-        Tessellator t = Tessellator.instance;
-        t.addVertexWithUV(x, y, 0, u0, v0);
-        t.addVertexWithUV(x, y + h, 0, u0, v1);
-        t.addVertexWithUV(x + w, y + h, 0, u1, v1);
-        t.addVertexWithUV(x + w, y, 0, u1, v0);
-    }
-
     public void drawAt(int xOff, int yOff) {
-        GL11.glEnable(GL11.GL_BLEND);
-        OpenGlHelper.glBlendFunc(770, 771, 1, 0);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        Tessellator t = Tessellator.instance;
-        t.startDrawingQuads();
-        tSquare(xOff, yOff, w, h, u0, v0, u1, v1);
-        t.draw();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
+            GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+            GlStateManager.SourceFactor.ONE,
+            GlStateManager.DestFactor.ZERO);
+        GlStateManager.color(1, 1, 1, 1);
+        Gui.drawModalRectWithCustomSizedTexture(xOff, yOff, x, y, w, h, TEXTURE_DIM_F, TEXTURE_DIM_F);
     }
 
     private static double B(double a, double b, double x) {
@@ -89,94 +80,35 @@ public enum Icons {
     }
 
     public void draw9Patch(int xOff, int yOff, int w9, int h9) {
-        GL11.glEnable(GL11.GL_BLEND);
-        OpenGlHelper.glBlendFunc(770, 771, 1, 0);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        Tessellator t = Tessellator.instance;
-        t.startDrawingQuads();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
+            GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+            GlStateManager.SourceFactor.ONE,
+            GlStateManager.DestFactor.ZERO);
+        GlStateManager.color(1, 1, 1, 1);
         double w = w9, h = h9;
         double w3 = this.w / 3D;
+        int iw3 = this.w / 3;
         double h3 = this.h / 3D;
+        int ih3 = this.h / 3;
+
+        int middleWidth = w9 - (2 * iw3);
+        int middleHeight = h9 - (2 * ih3);
         // top
-        tSquare(xOff, yOff, w3, h3, B(u0, u1, 0 / 3D), B(v0, v1, 0 / 3D), B(u0, u1, 1 / 3D), B(v0, v1, 1 / 3D));
-        tSquare(
-                xOff + w3,
-                yOff,
-                w - 2D * w3,
-                h3,
-                B(u0, u1, 1 / 3D),
-                B(v0, v1, 0 / 3D),
-                B(u0, u1, 2 / 3D),
-                B(v0, v1, 1 / 3D));
-        tSquare(
-                xOff + w - w3,
-                yOff,
-                w3,
-                h3,
-                B(u0, u1, 2 / 3D),
-                B(v0, v1, 0 / 3D),
-                B(u0, u1, 3 / 3D),
-                B(v0, v1, 1 / 3D));
+        Gui.drawModalRectWithCustomSizedTexture(xOff, yOff, x, y, iw3, ih3, TEXTURE_DIM_F, TEXTURE_DIM_F);
+        Gui.drawModalRectWithCustomSizedTexture(xOff + iw3, yOff, x + iw3, y, middleWidth, ih3, TEXTURE_DIM_F, TEXTURE_DIM_F);
+        Gui.drawModalRectWithCustomSizedTexture(xOff + w9 - iw3, yOff, x + w9 - iw3, y, iw3, ih3, TEXTURE_DIM_F, TEXTURE_DIM_F);
         // middle
-        tSquare(
-                xOff,
-                yOff + h3,
-                w3,
-                h - 2D * h3,
-                B(u0, u1, 0 / 3D),
-                B(v0, v1, 1 / 3D),
-                B(u0, u1, 1 / 3D),
-                B(v0, v1, 2 / 3D));
-        tSquare(
-                xOff + w3,
-                yOff + h3,
-                w - 2D * w3,
-                h - 2D * h3,
-                B(u0, u1, 1 / 3D),
-                B(v0, v1, 1 / 3D),
-                B(u0, u1, 2 / 3D),
-                B(v0, v1, 2 / 3D));
-        tSquare(
-                xOff + w - w3,
-                yOff + h3,
-                w3,
-                h - 2D * h3,
-                B(u0, u1, 2 / 3D),
-                B(v0, v1, 1 / 3D),
-                B(u0, u1, 3 / 3D),
-                B(v0, v1, 2 / 3D));
+        Gui.drawModalRectWithCustomSizedTexture(xOff, yOff + ih3, x, y, iw3, middleHeight, TEXTURE_DIM_F, TEXTURE_DIM_F);
+        Gui.drawModalRectWithCustomSizedTexture(xOff + iw3, yOff + ih3, x + iw3, y + ih3, middleWidth, middleHeight, TEXTURE_DIM_F, TEXTURE_DIM_F);
+        Gui.drawModalRectWithCustomSizedTexture(xOff + w9 - iw3, yOff + ih3, x + w9 - iw3, y + h9 - ih3, iw3, middleHeight, TEXTURE_DIM_F, TEXTURE_DIM_F);
         // bottom
-        tSquare(
-                xOff,
-                yOff + h - h3,
-                w3,
-                h3,
-                B(u0, u1, 0 / 3D),
-                B(v0, v1, 2 / 3D),
-                B(u0, u1, 1 / 3D),
-                B(v0, v1, 3 / 3D));
-        tSquare(
-                xOff + w3,
-                yOff + h - h3,
-                w - 2D * w3,
-                h3,
-                B(u0, u1, 1 / 3D),
-                B(v0, v1, 2 / 3D),
-                B(u0, u1, 2 / 3D),
-                B(v0, v1, 3 / 3D));
-        tSquare(
-                xOff + w - w3,
-                yOff + h - h3,
-                w3,
-                h3,
-                B(u0, u1, 2 / 3D),
-                B(v0, v1, 2 / 3D),
-                B(u0, u1, 3 / 3D),
-                B(v0, v1, 3 / 3D));
-        t.draw();
+        Gui.drawModalRectWithCustomSizedTexture(xOff, yOff + h9 - ih3, x, y + h9 - ih3, iw3, middleHeight, TEXTURE_DIM_F, TEXTURE_DIM_F);
+        Gui.drawModalRectWithCustomSizedTexture(xOff + iw3, yOff + h9 - ih3, x + iw3, y + h9 - ih3, middleWidth, middleHeight, TEXTURE_DIM_F, TEXTURE_DIM_F);
+        Gui.drawModalRectWithCustomSizedTexture(xOff + w9 - iw3, yOff + h9 - ih3, x + w9 - iw3, y + h9 - ih3, iw3, middleHeight, TEXTURE_DIM_F, TEXTURE_DIM_F);
     }
 
-    private static final ItemStack dummyStack = new ItemStack(Blocks.fire);
+    private static final ItemStack dummyStack = new ItemStack(Blocks.FIRE);
 
     public static void drawItem(int xOff, int yOff, ItemStack is, String text, RenderItem itemRender) {
         FontRenderer fr = Minecraft.getMinecraft().fontRenderer;
@@ -194,11 +126,11 @@ public enum Icons {
 
         GL11.glTranslatef(1.0f, 1.0f, 0.0f);
 
-        if (is != null && is.getItem() != null && is.stackSize > 0) {
-            itemRender.renderItemAndEffectIntoGUI(fr, tm, is, xOff, yOff);
-            itemRender.renderItemOverlayIntoGUI(fr, tm, is, xOff, yOff, text);
+        if (is != null && is.getItem() != null && is.getCount() > 0) {
+            itemRender.renderItemAndEffectIntoGUI(is, xOff, yOff);
+            itemRender.renderItemOverlayIntoGUI(fr, is, xOff, yOff, text);
         } else {
-            itemRender.renderItemOverlayIntoGUI(fr, tm, dummyStack, xOff, yOff, text);
+            itemRender.renderItemOverlayIntoGUI(fr, dummyStack, xOff, yOff, text);
         }
 
         RenderHelper.disableStandardItemLighting();

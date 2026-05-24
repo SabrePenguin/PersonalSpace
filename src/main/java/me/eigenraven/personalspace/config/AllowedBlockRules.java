@@ -1,5 +1,7 @@
 package me.eigenraven.personalspace.config;
 
+import net.minecraft.block.state.IBlockState;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -23,6 +25,18 @@ public class AllowedBlockRules {
             }
         }
         return out;
+    }
+
+    public static AllowedBlock findByBlockState(List<AllowedBlock> rules, IBlockState state) {
+        if (rules == null || state == null)
+            return null;
+        String name = state.getBlock().getRegistryName().toString();
+        for (AllowedBlock rule: rules) {
+            if (name.equals(rule.blockName())) {
+                return rule;
+            }
+        }
+        return null;
     }
 
     public static AllowedBlock findByBlockName(List<AllowedBlock> rules, String blockName) {

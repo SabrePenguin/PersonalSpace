@@ -6,7 +6,7 @@ import javax.annotation.Nonnull;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.renderer.entity.RenderItem;
+import net.minecraft.client.renderer.RenderItem;
 import net.minecraft.item.ItemStack;
 
 import org.lwjgl.opengl.GL11;
@@ -65,7 +65,7 @@ public class WButton extends Widget {
         }
         if (itemStack != null || (itemStackText != null && !itemStackText.isEmpty())) {
             if (renderItem == null) {
-                renderItem = new RenderItem();
+                renderItem = Minecraft.getMinecraft().getRenderItem();
             }
             textSpace -= 18;
             Icons.drawItem(1, position.height / 2 - 9, itemStack, itemStackText, renderItem);

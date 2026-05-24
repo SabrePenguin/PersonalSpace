@@ -6,11 +6,13 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiTextField;
-import net.minecraft.client.renderer.entity.RenderItem;
+import net.minecraft.client.renderer.RenderItem;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
@@ -59,6 +61,11 @@ public class WBlockDropdown extends Widget {
      */
     @Desugar
     public record BlockEntry(String blockName, int meta, ItemStack displayStack, String tooltip) {
+
+    }
+
+    @Desugar
+    public record NewBlockEntry(IBlockState state, ItemStack displayStack, String tooltip) {
 
     }
 
@@ -224,6 +231,7 @@ public class WBlockDropdown extends Widget {
         scrollOffset = 0;
         // Create a new GuiTextField for search; dimensions will be set at draw time
         searchField = new GuiTextField(
+                0,
                 Minecraft.getMinecraft().fontRenderer,
                 0,
                 0,
@@ -272,7 +280,7 @@ public class WBlockDropdown extends Widget {
         BlockEntry selected = getSelectedEntry();
         if (selected != null && selected.displayStack != null && selected.displayStack.getItem() != null) {
             if (renderItem == null) {
-                renderItem = new RenderItem();
+                renderItem = Minecraft.getMinecraft().getRenderItem();
             }
             Icons.drawItem(1, position.height / 2 - 9, selected.displayStack, "", renderItem);
         } else {
@@ -385,7 +393,7 @@ public class WBlockDropdown extends Widget {
 
         // Draw grid items
         if (renderItem == null) {
-            renderItem = new RenderItem();
+            renderItem = Minecraft.getMinecraft().getRenderItem();
         }
 
         int startRow = dd.scrollOffset;
@@ -669,16 +677,16 @@ public class WBlockDropdown extends Widget {
      * Build entries from AllowedBlock rules. When includeNoneOption is true, the first entry is a "none" option (empty
      * blockName), used for boundary/gap/center. When false, no "none" option is added, used for layers.
      */
-    public static List<BlockEntry> buildEntriesFromRules(List<AllowedBlock> rules, boolean includeNoneOption) {
-        List<BlockEntry> entries = new ArrayList<>();
+    public static List<NewBlockEntry> buildEntriesFromRules(List<AllowedBlock> rules, boolean includeNoneOption) {
+        List<NewBlockEntry> entries = new ArrayList<>();
         if (includeNoneOption) {
-            entries.add(new BlockEntry("", 0, null, "-"));
+            entries.add(new NewBlockEntry(Blocks.AIR.getDefaultState(), null, "-"));
         }
 
         for (AllowedBlock rule : rules) {
             String blockName = rule.blockName();
-            Block block = DimensionConfig.blockFromString(blockName);
-            if (block == null) continue;
+            IBlockState state = DimensionConfig.blockFromString(blockName);
+            if (state == null) continue;
 
             int minMeta = rule.getMinAllowedMeta();
             int maxMeta = rule.getMaxAllowedMeta();
@@ -687,7 +695,7 @@ public class WBlockDropdown extends Widget {
                 ItemStack is = null;
                 String tooltip = blockName + ":" + meta;
                 try {
-                    Item item = Item.getItemFromBlock(block);
+                    Item item = Item.getItemFromBlock(state.getBlock());
                     if (item != null) {
                         is = new ItemStack(item, 1, meta);
                         String displayName = is.getDisplayName();
@@ -696,27 +704,27 @@ public class WBlockDropdown extends Widget {
                         }
                     }
                 } catch (Throwable ignored) {}
-                entries.add(new BlockEntry(blockName, meta, is, tooltip));
+                entries.add(new NewBlockEntry(state, is, tooltip));
             }
         }
         return entries;
     }
 
     /**
-     * Find the entry index matching a given blockName and meta. Returns 0 (air) if not found.
+     * Find the entry index matching a given IBlockState. Returns 0 (air) if not found.
      */
-    public static int findEntryIndex(List<BlockEntry> entries, String blockName, int meta) {
-        if (blockName == null || blockName.isEmpty()) return 0;
+    public static int findEntryIndex(List<NewBlockEntry> entries, IBlockState state) {
+        if (state == null) return 0;
         for (int i = 0; i < entries.size(); i++) {
-            BlockEntry e = entries.get(i);
-            if (blockName.equals(e.blockName) && e.meta == meta) {
+            NewBlockEntry e = entries.get(i);
+            if (state.getBlock() == e.state.getBlock() && state.getBlock().getMetaFromState(state) == e.state.getBlock().getMetaFromState(e.state)) {
                 return i;
             }
         }
         // Try matching just blockName with closest meta
         for (int i = 0; i < entries.size(); i++) {
-            BlockEntry e = entries.get(i);
-            if (blockName.equals(e.blockName)) {
+            NewBlockEntry e = entries.get(i);
+            if (state.getBlock() == e.state.getBlock()) {
                 return i;
             }
         }

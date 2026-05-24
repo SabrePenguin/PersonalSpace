@@ -11,13 +11,17 @@ import java.util.Objects;
 import javax.imageio.ImageIO;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.resources.IResource;
 import net.minecraft.init.Blocks;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.gen.FlatLayerInfo;
@@ -80,24 +84,18 @@ public class WPreviewPanel extends Widget {
 
     private int computeConfigHash() {
         return Objects.hash(
-                config.getBoundaryBlockA(),
-                config.getBoundaryMetaA(),
-                config.getBoundaryBlockB(),
-                config.getBoundaryMetaB(),
+                config.getStringBoundaryA(),
+                config.getStringBoundaryB(),
                 config.getBoundaryChunkIntervalX(),
                 config.getBoundaryChunkIntervalZ(),
                 config.getGapWidth(),
                 config.getGapPreset(),
-                config.getGapBlockA(),
-                config.getGapMetaA(),
-                config.getGapBlockB(),
-                config.getGapMetaB(),
-                config.getGapBlockC(),
-                config.getGapMetaC(),
+                config.getStringGapA(),
+                config.getStringGapB(),
+                config.getStringGapC(),
                 config.isCenterEnabled(),
                 config.getCenterDirection(),
-                config.getCenterBlock(),
-                config.getCenterMeta(),
+                config.getStringCenter(),
                 config.getLayersAsString());
     }
 
@@ -309,64 +307,48 @@ public class WPreviewPanel extends Widget {
             return 0xFF202020;
         }
         FlatLayerInfo topLayer = layers.get(layers.size() - 1);
-        Block block = topLayer.func_151536_b();
-        if (block == null || block == Blocks.air) {
+        IBlockState state = topLayer.getLayerMaterial();
+        if (state.getBlock() == Blocks.AIR) {
             return 0xFF202020;
         }
-        int texColor = getColorFromTexture(block, topLayer.getFillBlockMeta());
+        int texColor = getColorFromTexture(topLayer.getLayerMaterial());
         if (texColor != 0) return texColor;
         try {
-            return 0xFF000000 | block.getMapColor(topLayer.getFillBlockMeta()).colorValue;
+            return 0xFF000000 | getBlockColor(topLayer.getLayerMaterial());
         } catch (Exception e) {
             return 0xFF808080;
         }
     }
 
-    private int getBlockColor(String blockName, int meta) {
-        if (blockName == null || blockName.isEmpty()) {
+    private int getBlockColor(IBlockState state) {
+        if (state == null)
             return 0;
-        }
-        Block block = DimensionConfig.blockFromString(blockName);
-        if (block == null || block == Blocks.air) {
-            return 0;
-        }
-        int texColor = getColorFromTexture(block, meta);
-        if (texColor != 0) return texColor;
-        try {
-            return 0xFF000000 | block.getMapColor(meta).colorValue;
-        } catch (Exception e) {
-            return 0xFF808080;
-        }
+        return state.getMapColor(null, null).colorValue;
     }
 
-    private static int getColorFromTexture(Block block, int meta) {
-        IIcon icon;
-        try {
-            icon = block.getIcon(1, meta);
-        } catch (Exception e) {
-            return 0;
+    private static int getColorFromTexture(IBlockState state) {
+        IBakedModel model = Minecraft.getMinecraft().getBlockRendererDispatcher().getModelForState(state);
+        TextureAtlasSprite sprite = model.getParticleTexture();
+        List<BakedQuad> quads = model.getQuads(state, EnumFacing.UP, 0);
+        if (!quads.isEmpty()) {
+            sprite = quads.get(0).getSprite();
         }
-        if (icon == null) return 0;
-
-        String iconName = icon.getIconName();
-        if (iconName == null || iconName.isEmpty()) return 0;
-
-        Integer cached = textureColorCache.get(iconName);
+        Integer cached = textureColorCache.get(sprite.getIconName());
         if (cached != null) return cached;
 
-        int color = computeColorFromIcon(icon);
-        textureColorCache.put(iconName, color);
+        int color = computeColorFromTexture(sprite);
+        textureColorCache.put(sprite.getIconName(), color);
         return color;
     }
 
-    private static int computeColorFromIcon(IIcon icon) {
+    private static int computeColorFromTexture(TextureAtlasSprite sprite) {
         try {
-            String iconName = icon.getIconName();
-            ResourceLocation loc = new ResourceLocation(iconName);
-            ResourceLocation texPath = new ResourceLocation(
-                    loc.getResourceDomain(),
-                    "textures/blocks/" + loc.getResourcePath() + ".png");
-            IResource resource = Minecraft.getMinecraft().getResourceManager().getResource(texPath);
+            String spriteName = sprite.getIconName();
+            ResourceLocation location = new ResourceLocation(spriteName);
+            ResourceLocation texturePath = new ResourceLocation(
+                location.getNamespace(),
+                "textures/" + location.getPath() + ".png");
+            IResource resource = Minecraft.getMinecraft().getResourceManager().getResource(texturePath);
             BufferedImage image = ImageIO.read(resource.getInputStream());
             if (image != null && image.getWidth() > 0 && image.getHeight() > 0) {
                 int w = image.getWidth();
@@ -376,27 +358,20 @@ public class WPreviewPanel extends Widget {
                 return computeWeightedAverageColor(pixels);
             }
         } catch (Exception ignored) {}
-
         try {
-            if (icon instanceof TextureAtlasSprite sprite) {
-                if (sprite.getFrameCount() > 0) {
-                    int[][] frameData = sprite.getFrameTextureData(0);
-                    if (frameData != null && frameData.length > 0 && frameData[0] != null) {
-                        return computeWeightedAverageColor(frameData[0]);
-                    }
+            if (sprite.getFrameCount() > 0) {
+                int[][] frameData = sprite.getFrameTextureData(0);
+                if (frameData.length > 0 && frameData[0] != null) {
+                    return computeWeightedAverageColor(frameData[0]);
                 }
             }
         } catch (Exception ignored) {}
-
         try {
-            if (icon instanceof TextureAtlasSprite sprite) {
-                int[] pixels = readSpritePixelsFromAtlas(sprite);
-                if (pixels != null && pixels.length > 0) {
-                    return computeWeightedAverageColor(pixels);
-                }
+            int[] pixels = readSpritePixelsFromAtlas(sprite);
+            if (pixels != null && pixels.length > 0) {
+                return computeWeightedAverageColor(pixels);
             }
         } catch (Exception ignored) {}
-
         return 0;
     }
 
@@ -407,7 +382,7 @@ public class WPreviewPanel extends Widget {
         int oy = sprite.getOriginY();
         if (spriteW <= 0 || spriteH <= 0) return null;
 
-        Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
+        Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
         int atlasW = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
         int atlasH = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
         if (atlasW <= 0 || atlasH <= 0) return null;
