@@ -16,6 +16,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
+import net.minecraftforge.fml.client.config.GuiUtils;
 import org.lwjgl.opengl.GL11;
 
 import com.github.bsideup.jabel.Desugar;
@@ -49,31 +50,22 @@ public class WBlockDropdown extends Widget {
     /** Search text field for the currently open dropdown */
     private static GuiTextField searchField = null;
     /** Filtered entries based on search text */
-    private static List<BlockEntry> filteredEntries = new ArrayList<>();
+    private static List<NewBlockEntry> filteredEntries = new ArrayList<>();
     /** Screen dimensions for overflow detection */
     private static int screenWidth, screenHeight, guiLeftOffset, guiTopOffset;
     /** Whether the scrollbar thumb is being dragged */
     private static boolean scrollbarDragging = false;
-
-    /**
-     * @param blockName    empty string = air
-     * @param displayStack null for air
-     */
-    @Desugar
-    public record BlockEntry(String blockName, int meta, ItemStack displayStack, String tooltip) {
-
-    }
 
     @Desugar
     public record NewBlockEntry(IBlockState state, ItemStack displayStack, String tooltip) {
 
     }
 
-    private final List<BlockEntry> entries;
+    private final List<NewBlockEntry> entries;
     private int scrollOffset = 0; // in rows
     private int selectedIndex = 0; // 0 = air entry
     private final boolean addMode; // true for layers (click adds), false for select mode
-    private final Consumer<BlockEntry> onSelect;
+    private final Consumer<NewBlockEntry> onSelect;
 
     // Absolute position relative to GUI origin (guiLeft, guiTop)
     private int guiRelX, guiRelY;
@@ -96,8 +88,8 @@ public class WBlockDropdown extends Widget {
      * @param initialIndex initially selected index in entries
      * @param onSelect     callback when a block is clicked
      */
-    public WBlockDropdown(Rectangle position, boolean addMode, List<BlockEntry> entries, int initialIndex,
-            Consumer<BlockEntry> onSelect) {
+    public WBlockDropdown(Rectangle position, boolean addMode, List<NewBlockEntry> entries, int initialIndex,
+            Consumer<NewBlockEntry> onSelect) {
         this.position = position;
         this.addMode = addMode;
         this.entries = entries;
@@ -109,27 +101,27 @@ public class WBlockDropdown extends Widget {
     }
 
     // Dynamic dimension calculations based on display entries
-    private int getTotalRows(List<BlockEntry> displayEntries) {
+    private int getTotalRows(List<NewBlockEntry> displayEntries) {
         return (int) Math.ceil((double) displayEntries.size() / itemsPerRow);
     }
 
-    private int getVisibleRows(List<BlockEntry> displayEntries) {
+    private int getVisibleRows(List<NewBlockEntry> displayEntries) {
         return Math.min(getTotalRows(displayEntries), maxVisibleRows);
     }
 
-    private boolean getNeedsScrollbar(List<BlockEntry> displayEntries) {
+    private boolean getNeedsScrollbar(List<NewBlockEntry> displayEntries) {
         return getTotalRows(displayEntries) > maxVisibleRows;
     }
 
-    private int getDropdownWidth(List<BlockEntry> displayEntries) {
+    private int getDropdownWidth(List<NewBlockEntry> displayEntries) {
         return itemsPerRow * ITEM_SIZE + (getNeedsScrollbar(displayEntries) ? SCROLLBAR_WIDTH : 0);
     }
 
-    private int getGridHeight(List<BlockEntry> displayEntries) {
+    private int getGridHeight(List<NewBlockEntry> displayEntries) {
         return getVisibleRows(displayEntries) * ITEM_SIZE;
     }
 
-    private int getDropdownHeight(List<BlockEntry> displayEntries) {
+    private int getDropdownHeight(List<NewBlockEntry> displayEntries) {
         return SEARCH_BAR_HEIGHT + getGridHeight(displayEntries);
     }
 
@@ -139,14 +131,14 @@ public class WBlockDropdown extends Widget {
             return;
         }
         String searchText = searchField != null ? searchField.getText() : "";
-        if (searchText == null || searchText.isEmpty()) {
+        if (searchText.isEmpty()) {
             filteredEntries = new ArrayList<>(openDropdown.entries);
         } else {
             String lower = searchText.toLowerCase();
             filteredEntries = new ArrayList<>();
-            for (BlockEntry entry : openDropdown.entries) {
+            for (NewBlockEntry entry : openDropdown.entries) {
                 if ((entry.tooltip() != null && entry.tooltip().toLowerCase().contains(lower))
-                        || (entry.blockName() != null && entry.blockName().toLowerCase().contains(lower))) {
+                        || (entry.state() != null && entry.state().getBlock().getRegistryName().toString().toLowerCase().contains(lower))) {
                     filteredEntries.add(entry);
                 }
             }
@@ -163,7 +155,7 @@ public class WBlockDropdown extends Widget {
     }
 
     /** Compute dropdown position with overflow detection. Returns [ddX, ddY]. */
-    private static int[] computeDropdownPosition(WBlockDropdown dd, List<BlockEntry> displayEntries) {
+    private static int[] computeDropdownPosition(WBlockDropdown dd, List<NewBlockEntry> displayEntries) {
         int trigX = dd.guiRelX;
         int trigY = dd.guiRelY;
         int trigW = dd.position.width;
@@ -211,14 +203,14 @@ public class WBlockDropdown extends Widget {
         this.selectedIndex = Math.max(0, Math.min(index, entries.size() - 1));
     }
 
-    public BlockEntry getSelectedEntry() {
+    public NewBlockEntry getSelectedEntry() {
         if (selectedIndex >= 0 && selectedIndex < entries.size()) {
             return entries.get(selectedIndex);
         }
         return entries.isEmpty() ? null : entries.get(0);
     }
 
-    public List<BlockEntry> getEntries() {
+    public List<NewBlockEntry> getEntries() {
         return entries;
     }
 
@@ -277,8 +269,8 @@ public class WBlockDropdown extends Widget {
         icon.draw9Patch(0, 0, position.width, position.height);
 
         // Draw selected block or "-" for air
-        BlockEntry selected = getSelectedEntry();
-        if (selected != null && selected.displayStack != null && selected.displayStack.getItem() != null) {
+        NewBlockEntry selected = getSelectedEntry();
+        if (selected != null && selected.displayStack != null) {
             if (renderItem == null) {
                 renderItem = Minecraft.getMinecraft().getRenderItem();
             }
@@ -314,7 +306,7 @@ public class WBlockDropdown extends Widget {
     protected void drawForegroundImpl(int mouseX, int mouseY, float partialTicks) {
         // Show tooltip for the trigger button, but not when any dropdown is open
         if (!isAnyDropdownOpen() && testPoint(mouseX, mouseY)) {
-            BlockEntry selected = getSelectedEntry();
+            NewBlockEntry selected = getSelectedEntry();
             if (selected != null && selected.tooltip != null && !selected.tooltip.isEmpty()) {
                 this.drawTooltip(mouseX - position.x, mouseY - position.y, selected.tooltip);
             }
@@ -339,7 +331,7 @@ public class WBlockDropdown extends Widget {
     public static void drawOpenDropdown(int mouseX, int mouseY, float partialTicks) {
         if (openDropdown == null) return;
         WBlockDropdown dd = openDropdown;
-        List<BlockEntry> displayEntries = filteredEntries;
+        List<NewBlockEntry> displayEntries = filteredEntries;
         int itemsPerRow = dd.itemsPerRow;
         int totalRows = dd.getTotalRows(displayEntries);
         int visibleRows = dd.getVisibleRows(displayEntries);
@@ -406,7 +398,7 @@ public class WBlockDropdown extends Widget {
                 int idx = row * itemsPerRow + col;
                 if (idx >= displayEntries.size()) break;
 
-                BlockEntry entry = displayEntries.get(idx);
+                NewBlockEntry entry = displayEntries.get(idx);
                 int cellX = col * ITEM_SIZE;
                 int cellY = gridOffsetY + (row - startRow) * ITEM_SIZE;
 
@@ -418,8 +410,11 @@ public class WBlockDropdown extends Widget {
                 // Match selection by content (works with filtered entries)
                 boolean selected = false;
                 if (!dd.addMode && dd.selectedIndex >= 0 && dd.selectedIndex < dd.entries.size()) {
-                    BlockEntry selEntry = dd.entries.get(dd.selectedIndex);
-                    selected = entry.blockName().equals(selEntry.blockName()) && entry.meta() == selEntry.meta();
+                    NewBlockEntry selEntry = dd.entries.get(dd.selectedIndex);
+                    IBlockState entryState = entry.state;
+                    IBlockState selEntryState = selEntry.state;;
+                    selected = entryState.getBlock() == selEntryState.getBlock()
+                        && entryState.getBlock().getMetaFromState(entryState) == selEntryState.getBlock().getMetaFromState(selEntryState);
                 }
 
                 if (selected) {
@@ -472,9 +467,9 @@ public class WBlockDropdown extends Widget {
             int row = dd.scrollOffset + rowOffset;
             int idx = row * itemsPerRow + col;
             if (idx >= 0 && idx < displayEntries.size() && col < itemsPerRow) {
-                BlockEntry entry = displayEntries.get(idx);
+                NewBlockEntry entry = displayEntries.get(idx);
                 if (entry.tooltip() != null && !entry.tooltip().isEmpty()) {
-                    Widget.drawGradientRect(0, 0, 0, 0, 0, 0, 0); // reset state
+                    GuiUtils.drawGradientRect(0, 0, 0, 0, 0, 0, 0); // reset state
                     dd.drawTooltip(mouseX, mouseY, entry.tooltip());
                 }
             }
@@ -488,7 +483,7 @@ public class WBlockDropdown extends Widget {
     public static boolean handleOpenDropdownClick(int mouseX, int mouseY, int button) {
         if (openDropdown == null) return false;
         WBlockDropdown dd = openDropdown;
-        List<BlockEntry> displayEntries = filteredEntries;
+        List<NewBlockEntry> displayEntries = filteredEntries;
         int itemsPerRow = dd.itemsPerRow;
         int gridWidth = itemsPerRow * ITEM_SIZE;
         int gridHeight = dd.getGridHeight(displayEntries);
@@ -540,7 +535,7 @@ public class WBlockDropdown extends Widget {
                 int idx = row * itemsPerRow + col;
 
                 if (idx >= 0 && idx < displayEntries.size() && col < itemsPerRow) {
-                    BlockEntry entry = displayEntries.get(idx);
+                    NewBlockEntry entry = displayEntries.get(idx);
                     if (!dd.addMode) {
                         // Find original index in full entries list
                         int origIdx = dd.entries.indexOf(entry);
@@ -579,7 +574,7 @@ public class WBlockDropdown extends Widget {
     public static boolean handleOpenDropdownScroll(int mouseX, int mouseY, int delta) {
         if (openDropdown == null) return false;
         WBlockDropdown dd = openDropdown;
-        List<BlockEntry> displayEntries = filteredEntries;
+        List<NewBlockEntry> displayEntries = filteredEntries;
 
         if (!dd.getNeedsScrollbar(displayEntries)) return false;
 
@@ -621,7 +616,7 @@ public class WBlockDropdown extends Widget {
     public static boolean handleOpenDropdownDrag(int mouseX, int mouseY) {
         if (openDropdown == null || !scrollbarDragging) return false;
         WBlockDropdown dd = openDropdown;
-        List<BlockEntry> displayEntries = filteredEntries;
+        List<NewBlockEntry> displayEntries = filteredEntries;
 
         int[] pos = computeDropdownPosition(dd, displayEntries);
         int localY = mouseY - pos[1];
@@ -641,7 +636,7 @@ public class WBlockDropdown extends Widget {
     }
 
     /** Update scroll offset from a Y coordinate relative to dropdown origin. */
-    private static void updateScrollFromDrag(WBlockDropdown dd, List<BlockEntry> displayEntries, int localY) {
+    private static void updateScrollFromDrag(WBlockDropdown dd, List<NewBlockEntry> displayEntries, int localY) {
         int totalRows = dd.getTotalRows(displayEntries);
         int visibleRows = dd.getVisibleRows(displayEntries);
         int gridHeight = dd.getGridHeight(displayEntries);

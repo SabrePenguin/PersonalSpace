@@ -1,5 +1,6 @@
 package me.eigenraven.personalspace;
 
+import me.eigenraven.personalspace.gui.GuiEditWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.GuiScreen;
@@ -10,7 +11,6 @@ import net.minecraft.world.World;
 
 import me.eigenraven.personalspace.block.PortalTileEntity;
 import me.eigenraven.personalspace.block.RenderPortal;
-import me.eigenraven.personalspace.gui.GuiEditWorld;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.event.*;
 

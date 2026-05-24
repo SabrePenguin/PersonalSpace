@@ -10,9 +10,10 @@ import java.util.Objects;
 
 import javax.imageio.ImageIO;
 
-import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.IBakedModel;
@@ -22,7 +23,6 @@ import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.resources.IResource;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.EnumFacing;
-import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.gen.FlatLayerInfo;
 
@@ -30,7 +30,6 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
-import codechicken.lib.gui.GuiDraw;
 import me.eigenraven.personalspace.world.DimensionConfig;
 
 public class WPreviewPanel extends Widget {
@@ -66,20 +65,12 @@ public class WPreviewPanel extends Widget {
         }
 
         // Draw border
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GuiDraw.drawRect(-1, -1, TEX_SIZE + 2, TEX_SIZE + 2, 0xFF000000);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        Gui.drawRect(-1, -1, TEX_SIZE + 2, TEX_SIZE + 2, 0xFF000000);
 
         // Draw texture
-        GL11.glColor4f(1, 1, 1, 1);
+        GlStateManager.color(1, 1, 1, 1);
         Minecraft.getMinecraft().getTextureManager().bindTexture(textureLocation);
-        Tessellator tess = Tessellator.instance;
-        tess.startDrawingQuads();
-        tess.addVertexWithUV(0, TEX_SIZE, 0, 0, 1);
-        tess.addVertexWithUV(TEX_SIZE, TEX_SIZE, 0, 1, 1);
-        tess.addVertexWithUV(TEX_SIZE, 0, 0, 1, 0);
-        tess.addVertexWithUV(0, 0, 0, 0, 0);
-        tess.draw();
+        Gui.drawModalRectWithCustomSizedTexture(0, 0, 0, 0, TEX_SIZE, TEX_SIZE, TEX_SIZE, TEX_SIZE);
     }
 
     private int computeConfigHash() {
@@ -117,12 +108,12 @@ public class WPreviewPanel extends Widget {
         int periodXBlocks = periodX * 16;
         int periodZBlocks = periodZ * 16;
 
-        int boundaryAColor = getBlockColor(config.getBoundaryBlockA(), config.getBoundaryMetaA());
-        int boundaryBColor = getBlockColor(config.getBoundaryBlockB(), config.getBoundaryMetaB());
-        int gapAColor = getBlockColor(config.getGapBlockA(), config.getGapMetaA());
-        int gapBColor = getBlockColor(config.getGapBlockB(), config.getGapMetaB());
-        int gapCColor = getBlockColor(config.getGapBlockC(), config.getGapMetaC());
-        int centerColorRaw = config.isCenterEnabled() ? getBlockColor(config.getCenterBlock(), config.getCenterMeta())
+        int boundaryAColor = getBlockColor(config.getBoundaryStateA());
+        int boundaryBColor = getBlockColor(config.getBoundaryStateB());
+        int gapAColor = getBlockColor(config.getGapStateA());
+        int gapBColor = getBlockColor(config.getGapStateB());
+        int gapCColor = getBlockColor(config.getGapStateC());
+        int centerColorRaw = config.isCenterEnabled() ? getBlockColor(config.getCenterState())
                 : 0;
         int centerColor = centerColorRaw != 0 ? centerColorRaw : mainColor;
 

@@ -8,12 +8,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
-import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 import me.eigenraven.personalspace.net.MessageChangeWorldSettings;
 import me.eigenraven.personalspace.net.PortalNetwork;
-import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
@@ -22,6 +20,7 @@ import net.minecraft.client.resources.I18n;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.biome.Biome;
 import net.minecraft.world.gen.FlatLayerInfo;
 
 import org.lwjgl.input.Keyboard;
@@ -710,16 +709,9 @@ public class GuiEditWorld extends GuiScreen {
                 layerBlockEntries,
                 0,
                 (entry) -> {
-                    Block blk;
-                    int meta = entry.meta();
-                    if (entry.blockName() == null || entry.blockName().isEmpty()) {
-                        blk = Blocks.AIR;
-                        meta = 0;
-                    } else {
-                        blk = DimensionConfig.blockFromString(entry.blockName());
-                    }
-                    if (blk == null) return;
-                    FlatLayerInfo fli = new FlatLayerInfo(3, 1, blk, meta);
+                    IBlockState state = entry.state();
+                    if (state == null) return;
+                    FlatLayerInfo fli = new FlatLayerInfo(3, 1, state.getBlock(), state.getBlock().getMetaFromState(state));
                     this.desiredConfig.getMutableLayers().add(fli);
                     this.desiredConfig.setLayers(this.desiredConfig.getLayersAsString());
                     this.configToPreset();
@@ -839,11 +831,9 @@ public class GuiEditWorld extends GuiScreen {
                 boundaryBlockEntries,
                 WBlockDropdown.findEntryIndex(
                         boundaryBlockEntries,
-                        desiredConfig.getBoundaryBlockA(),
-                        desiredConfig.getBoundaryMetaA()),
+                        desiredConfig.getBoundaryStateA()),
                 (entry) -> {
-                    desiredConfig.setBoundaryBlockA(entry.blockName());
-                    desiredConfig.setBoundaryMetaA(entry.meta());
+                    desiredConfig.setBoundaryStateA(entry.state());
                     updateBoundaryButtons();
                     configToPreset();
                 });
@@ -857,11 +847,9 @@ public class GuiEditWorld extends GuiScreen {
                 boundaryBlockEntries,
                 WBlockDropdown.findEntryIndex(
                         boundaryBlockEntries,
-                        desiredConfig.getBoundaryBlockB(),
-                        desiredConfig.getBoundaryMetaB()),
+                        desiredConfig.getBoundaryStateB()),
                 (entry) -> {
-                    desiredConfig.setBoundaryBlockB(entry.blockName());
-                    desiredConfig.setBoundaryMetaB(entry.meta());
+                    desiredConfig.setBoundaryStateB(entry.state());
                     updateBoundaryButtons();
                     configToPreset();
                 });
@@ -934,10 +922,9 @@ public class GuiEditWorld extends GuiScreen {
                 false,
                 gapBlockEntries,
                 WBlockDropdown
-                        .findEntryIndex(gapBlockEntries, desiredConfig.getGapBlockA(), desiredConfig.getGapMetaA()),
+                        .findEntryIndex(gapBlockEntries, desiredConfig.getGapStateA()),
                 (entry) -> {
-                    desiredConfig.setGapBlockA(entry.blockName());
-                    desiredConfig.setGapMetaA(entry.meta());
+                    desiredConfig.setGapStateA(entry.state());
                     updateGapButtons();
                     configToPreset();
                 });
@@ -950,10 +937,9 @@ public class GuiEditWorld extends GuiScreen {
                 false,
                 gapBlockEntries,
                 WBlockDropdown
-                        .findEntryIndex(gapBlockEntries, desiredConfig.getGapBlockB(), desiredConfig.getGapMetaB()),
+                        .findEntryIndex(gapBlockEntries, desiredConfig.getGapStateB()),
                 (entry) -> {
-                    desiredConfig.setGapBlockB(entry.blockName());
-                    desiredConfig.setGapMetaB(entry.meta());
+                    desiredConfig.setGapStateB(entry.state());
                     updateGapButtons();
                     configToPreset();
                 });
@@ -966,10 +952,9 @@ public class GuiEditWorld extends GuiScreen {
                 false,
                 gapBlockEntries,
                 WBlockDropdown
-                        .findEntryIndex(gapBlockEntries, desiredConfig.getGapBlockC(), desiredConfig.getGapMetaC()),
+                        .findEntryIndex(gapBlockEntries, desiredConfig.getGapStateC()),
                 (entry) -> {
-                    desiredConfig.setGapBlockC(entry.blockName());
-                    desiredConfig.setGapMetaC(entry.meta());
+                    desiredConfig.setGapStateC(entry.state());
                     updateGapButtons();
                     configToPreset();
                 });
@@ -1001,11 +986,9 @@ public class GuiEditWorld extends GuiScreen {
                 centerBlockEntries,
                 WBlockDropdown.findEntryIndex(
                         centerBlockEntries,
-                        desiredConfig.getCenterBlock(),
-                        desiredConfig.getCenterMeta()),
+                        desiredConfig.getCenterState()),
                 (entry) -> {
-                    desiredConfig.setCenterBlock(entry.blockName());
-                    desiredConfig.setCenterMeta(entry.meta());
+                    desiredConfig.setCenterState(entry.state());
                     updateCenterButtons();
                     configToPreset();
                 });
@@ -1102,10 +1085,9 @@ public class GuiEditWorld extends GuiScreen {
             FlatLayerInfo info = fli.get(i);
             final int finalI = i;
             WButton block = new WButton(new Rectangle(curX + 12, curY, 20, 28), "", false, 0, null, null);
-            Block gameBlock = info.func_151536_b();
-            int blockMeta = info.getFillBlockMeta();
+            IBlockState gameState = info.getLayerMaterial();
             block.enabled = false;
-            if (gameBlock == null || gameBlock == Blocks.AIR) {
+            if (gameState.getBlock() == Blocks.AIR) {
                 block.setText("-");
                 WLabel airCount = new WLabel(0, 18, Integer.toString(info.getLayerCount()), false);
                 airCount.color = 0xFFFFFF;
@@ -1113,17 +1095,17 @@ public class GuiEditWorld extends GuiScreen {
                 block.addChild(airCount);
                 block.tooltip = Blocks.AIR.getLocalizedName();
             } else {
-                block.itemStack = new ItemStack(gameBlock, 1, blockMeta);
+                block.itemStack = new ItemStack(gameState.getBlock(), 1, gameState.getBlock().getMetaFromState(gameState));
                 block.itemStackText = Integer.toString(info.getLayerCount());
                 try {
                     String displayName = block.itemStack.getDisplayName();
                     if (displayName != null && !displayName.isEmpty()) {
                         block.tooltip = displayName;
                     } else {
-                        block.tooltip = gameBlock.getLocalizedName();
+                        block.tooltip = gameState.getBlock().getLocalizedName();
                     }
                 } catch (Throwable ignored) {
-                    block.tooltip = gameBlock.getLocalizedName();
+                    block.tooltip = gameState.getBlock().getLocalizedName();
                 }
             }
             this.presetEditor.addChild(block);
@@ -1146,13 +1128,14 @@ public class GuiEditWorld extends GuiScreen {
             }
             IntConsumer plusMinus = (mul) -> {
                 FlatLayerInfo orig = this.desiredConfig.getMutableLayers().get(finalI);
+                IBlockState state = orig.getLayerMaterial();
                 boolean shiftHeld = Keyboard.isKeyDown(Keyboard.KEY_LSHIFT);
                 boolean ctrlHeld = Keyboard.isKeyDown(Keyboard.KEY_LCONTROL);
                 int newCnt = ctrlHeld ? 64 : (shiftHeld ? 10 : 1);
                 newCnt *= mul;
                 newCnt = MathHelper.clamp(orig.getLayerCount() + newCnt, 1, 255);
                 this.desiredConfig.getMutableLayers()
-                        .set(finalI, new FlatLayerInfo(3, newCnt, orig.func_151536_b(), orig.getFillBlockMeta()));
+                        .set(finalI, new FlatLayerInfo(3, newCnt, state.getBlock(), state.getBlock().getMetaFromState(state)));
                 this.desiredConfig.setLayers(this.desiredConfig.getLayersAsString());
                 this.configToPreset();
             };
@@ -1318,8 +1301,8 @@ public class GuiEditWorld extends GuiScreen {
         this.desiredConfig.setBiomeId(this.biome.textField.getText());
         if (!generationEnabled) {
             this.biome.textField.setTextColor(0x909090);
-        } else if (BiomeGenBase.getBiome(this.desiredConfig.getRawBiomeId()) == null || !this.desiredConfig.getBiomeId()
-                .equalsIgnoreCase(BiomeGenBase.getBiome(this.desiredConfig.getRawBiomeId()).biomeName)) {
+        } else if (Biome.getBiome(this.desiredConfig.getRawBiomeId()) == null || !this.desiredConfig.getBiomeId()
+                .equalsIgnoreCase(Biome.getBiome(this.desiredConfig.getRawBiomeId()).getBiomeName())) {
                     this.biome.textField.setTextColor(0xFF0000);
                     this.biome.tooltip = I18n.format("gui.personalWorld.invalidSyntax");
                     inputsValid = false;
@@ -1358,13 +1341,11 @@ public class GuiEditWorld extends GuiScreen {
                 this.desiredConfig.setBoundaryChunkIntervalZ(bz);
             }
 
-            if (!desiredConfig.getBoundaryBlockA().isEmpty()
-                    && getBoundaryRule(desiredConfig.getBoundaryBlockA()) == null) {
+            if (desiredConfig.getBoundaryStateA() != null && getGapRule(desiredConfig.getBoundaryStateA()) == null) {
                 inputsValid = false;
             }
 
-            if (!desiredConfig.getBoundaryBlockB().isEmpty()
-                    && getBoundaryRule(desiredConfig.getBoundaryBlockB()) == null) {
+            if (desiredConfig.getBoundaryStateB() != null && getGapRule(desiredConfig.getBoundaryStateB()) == null) {
                 inputsValid = false;
             }
 
@@ -1386,12 +1367,11 @@ public class GuiEditWorld extends GuiScreen {
                     this.desiredConfig.setGapWidth(gw);
                 }
 
-                if (!desiredConfig.getGapBlockA().isEmpty() && getGapRule(desiredConfig.getGapBlockA()) == null) {
+                if (desiredConfig.getGapStateA() != null && getGapRule(desiredConfig.getGapStateA()) == null) {
                     inputsValid = false;
                 }
 
-                if (!gapIsSolid && !desiredConfig.getGapBlockB().isEmpty()
-                        && getGapRule(desiredConfig.getGapBlockB()) == null) {
+                if (desiredConfig.getGapStateB() != null && getGapRule(desiredConfig.getGapStateB()) == null) {
                     inputsValid = false;
                 }
 
@@ -1404,8 +1384,8 @@ public class GuiEditWorld extends GuiScreen {
 
             // Center validation
             if (!boundaryIsZero && desiredConfig.isCenterEnabled()) {
-                if (!desiredConfig.getCenterBlock().isEmpty()
-                        && getCenterRule(desiredConfig.getCenterBlock()) == null) {
+
+                if (desiredConfig.getCenterState() != null && getCenterRule(desiredConfig.getCenterState()) == null) {
                     inputsValid = false;
                 }
 
