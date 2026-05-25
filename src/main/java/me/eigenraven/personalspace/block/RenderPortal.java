@@ -1,29 +1,44 @@
 package me.eigenraven.personalspace.block;
 
+import net.minecraft.block.BlockHorizontal;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.model.ModelBook;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
 
 import net.minecraft.util.math.MathHelper;
-import org.lwjgl.opengl.GL11;
 
 public class RenderPortal extends TileEntitySpecialRenderer<PortalTileEntity> {
 
-    private static final ResourceLocation field_147540_b = new ResourceLocation(
+    private static final ResourceLocation TEXTURE_BOOK = new ResourceLocation(
             "textures/entity/enchanting_table_book.png");
-    private ModelBook bookModel = new ModelBook();
+    private final ModelBook bookModel = new ModelBook();
 
     @Override
     public void render(PortalTileEntity portal, double x, double y, double z, float partialTicks, int destroyStage, float alpha) {
-        GL11.glPushMatrix();
-        GL11.glTranslatef((float) x + 0.5F, (float) y + 0.75F, (float) z + 0.5F);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) x + 0.5f, (float) y + 0.75f, (float) z + 0.5f);
         float time = ((float) portal.getWorld().getWorldInfo().getWorldTotalTime() + partialTicks) / 100.0F;
-        GL11.glTranslatef(0.0F, 0.1F + MathHelper.sin(time * 0.1F) * 0.01F, 0.0F);
+        GlStateManager.translate(0.0F, 0.1F + MathHelper.sin(time * 0.1F) * 0.01F, 0.0F);
 
-        float f3 = (float) Math.atan2(portal.facing.getZOffset(), portal.facing.getXOffset());
-        GL11.glRotatef(-f3 * 180.0F / (float) Math.PI, 0.0F, 1.0F, 0.0F);
-        GL11.glRotatef(80.0F, 0.0F, 0.0F, 1.0F);
-        this.bindTexture(field_147540_b);
+        if (portal.hasWorld()) {
+            IBlockState state = portal.getWorld().getBlockState(portal.getPos());
+            if (state.getBlock() == Portal.personal_space_portal) {
+                EnumFacing facing = state.getValue(BlockHorizontal.FACING);
+                float angle = switch (facing) {
+                    case NORTH -> 0;
+                    case SOUTH -> 180;
+                    case EAST -> 90;
+                    case WEST -> 270;
+                    default -> 0;
+                };
+                GlStateManager.rotate(-angle + 90, 0, 1, 0);
+            }
+        }
+        GlStateManager.rotate(80.0F, 0.0F, 0.0F, 1.0F);
+        this.bindTexture(TEXTURE_BOOK);
         float pageRightAngle = 0.3F;
         float pageLeftAngle = 0.9F;
         pageRightAngle = (pageRightAngle - (float) MathHelper.fastFloor(pageRightAngle)) * 1.6F - 0.3F;
@@ -32,8 +47,8 @@ public class RenderPortal extends TileEntitySpecialRenderer<PortalTileEntity> {
         pageLeftAngle = MathHelper.clamp(pageLeftAngle, 0.0F, 1.0F);
 
         float f6 = 0.75F + 0.1F * (float) Math.sin(time);
-        GL11.glEnable(GL11.GL_CULL_FACE);
+        GlStateManager.enableCull();
         this.bookModel.render(null, time, pageRightAngle, pageLeftAngle, f6, 0.0F, 0.0625F);
-        GL11.glPopMatrix();
+        GlStateManager.popMatrix();
     }
 }

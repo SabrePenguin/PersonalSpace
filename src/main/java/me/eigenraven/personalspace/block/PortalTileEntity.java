@@ -75,7 +75,9 @@ public class PortalTileEntity extends TileEntity {
         super.writeToNBT(tag);
         tag.setBoolean("active", this.active);
         tag.setInteger("target", this.targetDimId);
-        tag.setLong("targetPos", this.target.toLong());
+        if (this.target != null) {
+            tag.setLong("targetPos", this.target.toLong());
+        }
         tag.setInteger("facing", this.facing.ordinal());
         tag.setInteger("targetFacing", this.targetFacing.ordinal());
         return tag;

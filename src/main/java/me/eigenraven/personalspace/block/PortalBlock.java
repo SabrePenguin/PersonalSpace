@@ -1,8 +1,9 @@
 package me.eigenraven.personalspace.block;
 
+import mcp.MethodsReturnNonnullByDefault;
 import me.eigenraven.personalspace.Tags;
 import net.minecraft.block.Block;
-import net.minecraft.block.ITileEntityProvider;
+import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.properties.PropertyDirection;
 import net.minecraft.block.state.BlockStateContainer;
@@ -24,11 +25,15 @@ import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
-import me.eigenraven.personalspace.PersonalSpaceMod;
+import org.jetbrains.annotations.Nullable;
 
-public class PortalBlock extends Block implements ITileEntityProvider {
+import javax.annotation.ParametersAreNonnullByDefault;
 
-    public static final PropertyDirection FACING = PropertyDirection.create("facing");
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
+public class PortalBlock extends Block {
+
+    public static final PropertyDirection FACING = BlockHorizontal.FACING;
 
     protected static final AxisAlignedBB AABB = new AxisAlignedBB(0, 0, 0, 1, 0.75, 1);
 
@@ -54,12 +59,22 @@ public class PortalBlock extends Block implements ITileEntityProvider {
 
     @Override
     public IBlockState getStateFromMeta(int meta) {
-        return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta));
+        return getDefaultState().withProperty(FACING, EnumFacing.byHorizontalIndex(meta));
     }
 
     @Override
     public int getMetaFromState(IBlockState state) {
-        return state.getValue(FACING).getIndex();
+        return state.getValue(FACING).getHorizontalIndex();
+    }
+
+    @Override
+    public boolean hasTileEntity(IBlockState state) {
+        return true;
+    }
+
+    @Override
+    public @Nullable TileEntity createTileEntity(World world, IBlockState state) {
+        return new PortalTileEntity();
     }
 
     @Override //TODO: Tesr?
@@ -98,17 +113,13 @@ public class PortalBlock extends Block implements ITileEntityProvider {
 
     @Override
     public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack fromItem) {
+        EnumFacing opposite = placer.getHorizontalFacing().getOpposite();
+        world.setBlockState(pos, state.withProperty(FACING, opposite));
         TileEntity wte = world.getTileEntity(pos);
         if (!(wte instanceof PortalTileEntity te)) {
             return;
         }
-        double dx = placer.posX - (double) pos.getX();
-        double dz = placer.posZ - (double) pos.getZ();
-        if (Math.abs(dx) > Math.abs(dz)) {
-            te.facing = (dx > 0) ? EnumFacing.EAST : EnumFacing.WEST;
-        } else {
-            te.facing = (dz > 0) ? EnumFacing.SOUTH : EnumFacing.NORTH;
-        }
+        te.facing = opposite;
         if (world.isRemote) {
             return;
         }

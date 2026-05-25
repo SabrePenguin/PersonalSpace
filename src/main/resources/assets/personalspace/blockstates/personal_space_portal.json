@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "personalspace:personal_space_portal"
+    },
+    "facing=south": {
+      "model": "personalspace:personal_space_portal"
+    },
+    "facing=east": {
+      "model": "personalspace:personal_space_portal"
+    },
+    "facing=west": {
+      "model": "personalspace:personal_space_portal"
+    }
+  }
+}
