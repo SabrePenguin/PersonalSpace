@@ -38,5 +38,11 @@
  * For more details, see https://docs.gradle.org/8.4/userguide/java_library_plugin.html#sec:java_library_configurations_graph
  */
 dependencies {
+    api("com.cleanroommc:modularui:3.0.8") {
+        transitive false
+    }
+    api ("zone.rong:mixinbooter:10.7") {
+        transitive = false
+    }
     compileOnly(rfg.deobf("curse.maven:applied_energistics_2-223794:2747063"))
 }

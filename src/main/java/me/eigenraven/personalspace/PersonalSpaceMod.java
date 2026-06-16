@@ -448,7 +448,7 @@ public class PersonalSpaceMod {
     @SubscribeEvent
     public void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.player instanceof EntityPlayerMP mp)
-            PortalNetwork.INSTANCE.sendTo(new MessageUpdateWorldList(), mp);
+            PortalNetwork.INSTANCE.sendTo(new MessageUpdateWorldList(Config.allowedBiomes, Config.allowedBlocks, Config.allowedBoundaryBlocks, Config.allowedGapBlocks, Config.allowedCenterBlocks), mp);
     }
 
     @SubscribeEvent

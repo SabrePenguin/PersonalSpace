@@ -1,6 +1,13 @@
 package me.eigenraven.personalspace.block;
 
+import com.cleanroommc.modularui.api.IGuiHolder;
+import com.cleanroommc.modularui.factory.PosGuiData;
+import com.cleanroommc.modularui.screen.ModularPanel;
+import com.cleanroommc.modularui.screen.UISettings;
+import com.cleanroommc.modularui.value.sync.IntSyncValue;
+import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import mcp.MethodsReturnNonnullByDefault;
+import me.eigenraven.personalspace.gui.TextSliderWidget;
 import me.eigenraven.personalspace.net.MessageUpdateWorldList;
 import me.eigenraven.personalspace.net.PortalNetwork;
 import net.minecraft.block.state.IBlockState;
@@ -28,7 +35,7 @@ import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public class PortalTileEntity extends TileEntity {
+public class PortalTileEntity extends TileEntity implements IGuiHolder<PosGuiData> {
 
     public static final EnumFacing DEFAULT_FACING = EnumFacing.NORTH;
 
@@ -286,5 +293,20 @@ public class PortalTileEntity extends TileEntity {
         } else if (changed) {
             player.sendMessage(new TextComponentTranslation("chat.personalWorld.updated"));
         }
+    }
+
+    @Override
+    public ModularPanel buildUI(PosGuiData data, PanelSyncManager syncManager, UISettings settings) {
+        DimensionConfig newDimension = new DimensionConfig();
+        ModularPanel panel = ModularPanel.defaultPanel("portal", 320-16, 244-16);
+        panel.child(new TextSliderWidget("gui.personalWorld.skyColor.red")
+                .size(128, 12)
+                .pos(0, 12)
+                .bounds(0, 255)
+            .value(new IntSyncValue(
+                () -> (newDimension.getSkyColor() >> 16) & 0xFF,
+                val -> newDimension.setSkyColor((newDimension.getSkyColor() & ((1 << 8)-1)) | (val << 16))
+            )));
+        return panel;
     }
 }

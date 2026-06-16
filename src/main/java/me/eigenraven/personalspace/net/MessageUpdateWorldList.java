@@ -13,6 +13,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public class MessageUpdateWorldList implements IMessage {
 
@@ -24,7 +25,12 @@ public class MessageUpdateWorldList implements IMessage {
     protected List<String> clientAllowedGapBlocks;
     protected List<String> clientAllowedCenterBlocks;
 
-    public MessageUpdateWorldList() {}
+    public MessageUpdateWorldList() {
+    }
+
+    public MessageUpdateWorldList(Set<String> biomes, Set<String> blocks, Set<String> boundary, Set<String> gap, Set<String> center) {
+        this(new ArrayList<>(biomes), new ArrayList<>(blocks), new ArrayList<>(boundary), new ArrayList<>(gap), new ArrayList<>(center));
+    }
 
     public MessageUpdateWorldList(List<String> biomes, List<String> blocks, List<String> boundary, List<String> gap, List<String> center) {
         clientAllowedBiomes = biomes;

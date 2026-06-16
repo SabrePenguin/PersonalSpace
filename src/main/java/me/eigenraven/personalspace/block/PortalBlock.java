@@ -1,5 +1,6 @@
 package me.eigenraven.personalspace.block;
 
+import com.cleanroommc.modularui.factory.GuiFactories;
 import mcp.MethodsReturnNonnullByDefault;
 import me.eigenraven.personalspace.Tags;
 import net.minecraft.block.Block;
@@ -87,16 +88,12 @@ public class PortalBlock extends Block {
         return false;
     }
 
-
-    @Override
-    public TileEntity createNewTileEntity(World world, int metadata) {
-        return new PortalTileEntity();
-    }
-
     @Override
     public boolean onBlockActivated(World worldIn, BlockPos pos, IBlockState state, EntityPlayer playerIn, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
+        if (!worldIn.isRemote) {
+            GuiFactories.tileEntity().open(playerIn, pos);
+        }
         if (worldIn.isRemote) {
-            PersonalSpaceMod.proxy.openPortalGui(worldIn, pos.getX(), pos.getY(), pos.getZ());
             return true;
         } else {
             TileEntity wte = worldIn.getTileEntity(pos);
